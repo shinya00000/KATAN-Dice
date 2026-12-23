@@ -4,8 +4,8 @@
  *   docs/images/og-image.html  – source page (1200×630), built from the app's own stylesheet
  *   public/og-image.png        – rendered PNG, copied to dist/ by Vite and referenced by og:image
  *
- * The page uses src/style.css (Hum: paper, card stock, the torn kraft band), the app's own
- * dieSvg() and Chillax from Fontshare, so the preview always matches the app.
+ * The page uses src/style.css (the table: a felt tray in a plywood frame, the plywood record band), the app's own
+ * dieSvg() and Zen Maru Gothic from Google Fonts, so the preview always matches the app.
  * PNG rendering uses headless Google Chrome with a throwaway profile (it needs the network for the font).
  *
  * Usage: npx vite-node scripts/og-image.ts
@@ -33,21 +33,22 @@ const page = `<!doctype html>
 <html lang="ja" data-theme="light">
 <head>
 <meta charset="utf-8">
-<link href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../src/style.css">
 <style>
   html, body { width: ${W}px; height: ${H}px; }
   body { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
-  .og { display: grid; grid-template-columns: 500px minmax(0, 1fr); gap: var(--space-xl); align-items: center; padding: var(--space-2xl) var(--space-2xl) var(--space-lg); }
+  .og { display: grid; grid-template-columns: 560px minmax(0, 1fr); gap: var(--space-xl); align-items: center; padding: var(--space-xl) var(--space-2xl) var(--space-lg); }
   .og .copy { grid-column: 2; grid-row: 1; min-width: 0; }
-  .og h1 { max-width: none; white-space: nowrap; font-size: 5.4rem; line-height: 0.95; letter-spacing: -0.04em; }
-  .og .sub { margin-top: var(--space-sm); font-size: 2.2rem; font-weight: 600; letter-spacing: -0.01em; }
-  .og .lead { margin-top: var(--space-md); font-size: 1.25rem; color: var(--color-ink-2); line-height: 1.5; }
-  .og .dice-stage { padding: var(--space-lg); justify-content: space-evenly; min-height: 0; }
-  .og .die { width: 190px; }
-  .band { --cut-shape: var(--torn-band-top); --cut-fill: var(--color-kraft); padding: var(--space-lg) var(--space-2xl) var(--space-lg); display: flex; justify-content: space-between; align-items: center; color: var(--on-kraft); }
+  .og h1 { max-width: none; white-space: nowrap; font-size: 4.4rem; font-weight: 900; line-height: 1; letter-spacing: 0.01em; }
+  .og .sub { margin-top: var(--space-sm); font-size: 1.9rem; font-weight: 700; }
+  .og .lead { margin-top: var(--space-md); font-size: 1.2rem; color: var(--color-ink-2); line-height: 1.6; }
+  .og .dice-stage { padding: var(--space-lg) var(--space-xl); }
+  .og .die { width: 140px; }
+  .og .sum b { font-size: 180px; }
+  .band { margin-top: 0; padding: var(--space-lg) var(--space-2xl); display: flex; justify-content: space-between; align-items: center; }
   .band .tiles { display: flex; gap: var(--space-xs); }
-  .band .url { font-size: 1.3rem; font-weight: 500; }
+  .band .url { font-size: 1.3rem; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -57,12 +58,12 @@ const page = `<!doctype html>
       <p class="sub">共通鍵暗号で振るサイコロ</p>
       <p class="lead">KATAN64 で2つのサイコロを振るカタン用アプリ。<br>出目の公平性を、あとから検証できます。</p>
     </div>
-    <div class="dice-stage cut"><div class="dice">
+    <div class="dice-stage"><div class="dice">
       <div class="die">${dieSvg(3, dieTheme('classic', 1), 'og1')}</div>
       <div class="die">${dieSvg(5, dieTheme('classic', 2), 'og2')}</div>
-    </div></div>
+    </div><span class="sum">合計<b>8</b></span></div>
   </main>
-  <footer class="band cut"><div class="tiles">${chips}</div><span class="url">shinya00000.github.io/KATAN-Dice</span></footer>
+  <footer class="record band"><div class="tiles">${chips}</div><span class="url">shinya00000.github.io/KATAN-Dice</span></footer>
 </body>
 </html>
 `;

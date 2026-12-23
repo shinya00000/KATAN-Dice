@@ -14,6 +14,8 @@ export interface Game {
   readonly keyHex: string;
   readonly saltHex: string;
   readonly words: readonly string[];
+  /** player names in turn order; empty for games saved before players existed */
+  readonly players: readonly string[];
   readonly commitment: string;
   readonly createdAt: number;
   readonly revealedAt: number | null;
@@ -22,13 +24,26 @@ export interface Game {
 
 export const gameKey = (g: Pick<Game, 'keyHex'>): bigint => bytesToBigInt(hexToBytes(g.keyHex));
 
-export const createGame = async (salt: Uint8Array, words: readonly string[], now: number): Promise<Game> => {
+/** Fully blank rows are skipped; a row with only a passphrase still seats a player, named by its place in the turn order. */
+export const playerNames = (rows: readonly { readonly name: string; readonly word: string }[]): string[] =>
+  rows
+    .map((r) => ({ name: r.name.normalize('NFC').trim(), word: r.word.trim() }))
+    .filter((r) => r.name !== '' || r.word !== '')
+    .map((r, i) => r.name || `プレイヤー${i + 1}`);
+
+export const createGame = async (
+  salt: Uint8Array,
+  words: readonly string[],
+  players: readonly string[],
+  now: number,
+): Promise<Game> => {
   const key = await deriveKey(salt, words);
   return {
     phase: 'playing',
     keyHex: keyToHex(key),
     saltHex: bytesToHex(salt),
     words: [...words],
+    players: [...players],
     commitment: await commitKey(key),
     createdAt: now,
     revealedAt: null,
@@ -117,6 +132,8 @@ export const parseGame = (raw: unknown): Game => {
   if (!Array.isArray(logRaw)) throw new GameParseError('history.log が配列ではありません');
   const words = raw['words'];
   if (!Array.isArray(words) || !words.every(isString)) throw new GameParseError('words が文字列配列ではありません');
+  const players = raw['players'] ?? [];
+  if (!Array.isArray(players) || !players.every(isString)) throw new GameParseError('players が文字列配列ではありません');
   const revealedAt = raw['revealedAt'];
   if (revealedAt !== null && !isNumber(revealedAt)) throw new GameParseError('revealedAt が不正です');
   const log = logRaw.map(parseRoll);
@@ -129,6 +146,7 @@ export const parseGame = (raw: unknown): Game => {
     keyHex: field(raw, 'keyHex', hexOf(KEY_BYTES), `${KEY_BYTES}バイトの16進`),
     saltHex: field(raw, 'saltHex', hexOf(SALT_BYTES), `${SALT_BYTES}バイトの16進`),
     words,
+    players,
     commitment: field(raw, 'commitment', hexOf(32), '32バイトの16進'),
     createdAt: field(raw, 'createdAt', isNumber, '数値'),
     revealedAt,

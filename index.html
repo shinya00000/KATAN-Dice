@@ -66,10 +66,14 @@
       </div>
 
       <section class="clock" aria-label="経過時間">
-        <p class="clock-label">サイコロを振ってからの時間</p>
+        <p class="clock-label" id="clock-label">サイコロを振ってからの時間</p>
         <div class="timer" id="timer">--:--</div>
         <div class="think" id="think"></div>
         <p class="clock-line"><span class="sum" id="sum" aria-live="polite"></span><span class="count-line"><b id="count">0</b> 投 <span id="voided"></span></span></p>
+        <div class="turns-box" id="turns-box" hidden>
+          <p class="turns-head">手番の合計時間</p>
+          <ol class="turns" id="turns"></ol>
+        </div>
         <div class="commit-box" id="commit-box">
           <div class="commit-head">
             <span>コミットメント Com</span>
@@ -106,8 +110,8 @@
       <form method="dialog" id="setup-form">
         <h2>新しいゲーム</h2>
         <p>
-          各プレイヤーが<strong>合言葉</strong>を入力します（ほかの人は画面から目をそらしてください）。
-          空欄は無視されます。合言葉はゲーム終了時に公開されます。
+          手番の順に、各プレイヤーが<strong>名前</strong>と<strong>合言葉</strong>を入力します（合言葉の入力中、ほかの人は画面から目をそらしてください）。
+          空欄の行は無視されます。名前は手番の合計時間に使い、合言葉はゲーム終了時に公開されます。
         </p>
         <div class="words" id="word-fields"></div>
         <button type="button" class="btn ghost small" id="btn-add-word">＋ プレイヤーを追加</button>

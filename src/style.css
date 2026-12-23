@@ -256,6 +256,7 @@ kbd {
 /* ---------------------------------------------------------------- the clock: no box, the figure set large on the paper */
 .clock { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
 .clock-label { color: var(--color-muted); font-weight: 500; }
+.whose { color: var(--color-ink); font-weight: 600; }
 .timer { font-size: clamp(5rem, 9vw, 8.5rem); font-weight: 600; line-height: 0.95; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .think { align-self: flex-start; min-height: 1.6em; padding: 0 var(--space-xs); font-weight: 600; }
 /* past twice the limit, the note turns to ink so the table notices */
@@ -266,6 +267,13 @@ kbd {
 .sum b, .count-line b { font-size: var(--text-2xl); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 /* 7: the one loud moment, a coral sticker */
 .sum.seven b { padding: 0 var(--space-xs); border-radius: var(--radius-input); background: var(--grain), var(--color-accent-3); color: var(--color-accent-ink); }
+/* each player's turns added up; the one whose turn is running is lit in pear, like the roll on the table */
+.turns-head { margin-top: var(--space-sm); font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); }
+.turns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2xs) var(--space-md); margin: var(--space-2xs) 0 0; padding: 0; list-style: none; }
+.turns li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-xs); padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-input); }
+.turns span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turns b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.turns li.now { background: var(--grain), var(--color-accent); color: var(--color-accent-ink); }
 .commit-box { display: flex; flex-direction: column; gap: var(--space-2xs); margin-top: var(--space-md); padding-top: var(--space-sm); border-top: 1px solid var(--color-rule); font-size: var(--text-sm); color: var(--color-muted); }
 .commit-head { display: flex; justify-content: space-between; gap: var(--space-xs); }
 .commit-box code { font-size: var(--text-sm); color: var(--color-ink-2); word-break: break-all; }
@@ -424,7 +432,8 @@ kbd {
 .dialog h2 { margin-bottom: var(--space-sm); font-size: var(--text-2xl); }
 .dialog p { line-height: 1.6; }
 .dialog .muted { color: var(--color-muted); }
-.words { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); margin: var(--space-md) 0 var(--space-sm); }
+.words { display: grid; gap: var(--space-sm); margin: var(--space-md) 0 var(--space-sm); }
+.player-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs); }
 .words input, .dialog input[type='number'] {
   min-height: 48px;
   padding: 0 var(--space-sm);
@@ -530,7 +539,6 @@ fieldset label, .row { display: flex; align-items: center; gap: var(--space-xs);
   .board { padding-inline: var(--space-md); }
   .record-in { grid-template-columns: minmax(0, 1fr); }
   .record-dist { padding-left: 0; border-left: 0; }
-  .words { grid-template-columns: minmax(0, 1fr); }
 }
 /* narrow: the control labels step down a size so they keep their margins */
 @media (max-width: 40rem) {

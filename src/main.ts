@@ -1,10 +1,10 @@
 import './style.css';
 import { rollDiceDetailed, rollTrace, type Die } from './core/dice';
-import { createGame, exportGame, gameKey, reveal, rollNext, verifyGame, type Game } from './core/game';
+import { createGame, exportGame, gameKey, playerNames, reveal, rollNext, verifyGame, type Game } from './core/game';
 import { activeRolls, canRedo, canUndo, currentRoll, redo, sumOf, undo } from './core/history';
 import { normalizeWords, randomSalt } from './core/keygen';
 import { isDiceColor, isThemeSetting, isThinkSeconds, resolveTheme, type Settings, type ThemeSetting } from './core/settings';
-import { sumDistribution } from './core/stats';
+import { sumDistribution, turnTotals } from './core/stats';
 import { errorMessage, GAME_KEY, loadGame, loadSettings, saveGame, saveSettings } from './core/storage';
 import { playRobber } from './ui/sound';
 import { cipherViewHtml, dieSvg, dieTheme, formatElapsed, histogramSvg, recentHtml } from './ui/views';
@@ -30,7 +30,10 @@ const dom = {
   btnRedo: el('btn-redo', HTMLButtonElement),
   recent: el('recent', HTMLDivElement),
   cipher: el('cipher', HTMLDivElement),
+  clockLabel: el('clock-label', HTMLParagraphElement),
   timer: el('timer', HTMLDivElement),
+  turnsBox: el('turns-box', HTMLDivElement),
+  turns: el('turns', HTMLOListElement),
   think: el('think', HTMLDivElement),
   count: el('count', HTMLElement),
   voided: el('voided', HTMLSpanElement),
@@ -178,8 +181,48 @@ const renderCommitment = (game: Game | null): void => {
   dom.btnCommitToggle.setAttribute('aria-expanded', String(expanded));
 };
 
+/** index of the player whose turn is running (the one who made the latest active roll), -1 if none */
+const currentPlayer = (g: Game): number => {
+  const n = activeRolls(g.history).length;
+  return g.phase === 'playing' && n > 0 && g.players.length > 0 ? (n - 1) % g.players.length : -1;
+};
+
+/** names are user text: built as nodes, never through innerHTML */
+const renderTurns = (game: Game | null): void => {
+  dom.turnsBox.hidden = game === null || game.players.length === 0;
+  if (game === null || game.players.length === 0) return;
+  const totals = turnTotals(activeRolls(game.history), game.players.length, game.revealedAt ?? Date.now());
+  const now = currentPlayer(game);
+  dom.turns.replaceChildren(
+    ...game.players.map((name, i) => {
+      const li = document.createElement('li');
+      const who = document.createElement('span');
+      const time = document.createElement('b');
+      li.className = i === now ? 'now' : '';
+      who.textContent = name;
+      time.textContent = formatElapsed(totals[i] ?? 0);
+      li.append(who, time);
+      return li;
+    }),
+  );
+};
+
+const renderClockLabel = (game: Game | null): void => {
+  const i = game === null ? -1 : currentPlayer(game);
+  const name = game?.players[i];
+  if (name === undefined) {
+    dom.clockLabel.textContent = 'サイコロを振ってからの時間';
+    return;
+  }
+  const who = document.createElement('b');
+  who.className = 'whose';
+  who.textContent = name;
+  dom.clockLabel.replaceChildren(who, 'の番 ・ 振ってからの時間');
+};
+
 const updateTimer = (): void => {
   const game = state.game;
+  renderTurns(game);
   const cur = game === null ? undefined : currentRoll(game.history);
   if (game === null || game.phase !== 'playing' || cur === undefined || state.busy) {
     dom.timer.textContent = game?.phase === 'revealed' ? '終了' : '--:--';
@@ -223,6 +266,7 @@ const render = (): void => {
   dom.count.textContent = String(active.length);
   dom.voided.textContent = cancelled > 0 ? `（取消 ${cancelled}）` : '';
   renderCommitment(game);
+  renderClockLabel(game);
   dom.chart.innerHTML = histogramSvg(sumDistribution(active), active.length);
 
   const [wake, wakeClass, wakeTitle] = wakeText(state.wake);
@@ -395,22 +439,34 @@ document.addEventListener('keyup', (e) => {
 // ---------------------------------------------------------------------------
 // setup (new game)
 
-const addWordField = (): void => {
+/** one row per player, in turn order: the name (shown) and the passphrase (hidden) */
+const addPlayerRow = (): void => {
   const n = dom.wordFields.children.length;
   if (n >= MAX_PLAYERS) return;
-  const input = document.createElement('input');
-  input.type = 'password';
-  input.autocomplete = 'off';
-  input.spellcheck = false;
-  input.placeholder = `プレイヤー${n + 1}の合言葉`;
-  input.setAttribute('aria-label', input.placeholder);
-  dom.wordFields.append(input);
+  const row = document.createElement('div');
+  const name = document.createElement('input');
+  const word = document.createElement('input');
+  row.className = 'player-row';
+  name.type = 'text';
+  name.name = 'name';
+  name.maxLength = 12;
+  name.autocomplete = 'off';
+  name.placeholder = `プレイヤー${n + 1}`;
+  name.setAttribute('aria-label', `プレイヤー${n + 1}の名前`);
+  word.type = 'password';
+  word.name = 'word';
+  word.autocomplete = 'off';
+  word.spellcheck = false;
+  word.placeholder = '合言葉';
+  word.setAttribute('aria-label', `プレイヤー${n + 1}の合言葉`);
+  row.append(name, word);
+  dom.wordFields.append(row);
   dom.btnAddWord.disabled = n + 1 >= MAX_PLAYERS;
 };
 
 const openSetup = (): void => {
   dom.wordFields.replaceChildren();
-  for (let i = 0; i < INITIAL_PLAYERS; i++) addWordField();
+  for (let i = 0; i < INITIAL_PLAYERS; i++) addPlayerRow();
   dom.setupError.textContent = '';
   dom.btnStart.disabled = false;
   dom.btnSetupCancel.hidden = state.game === null;
@@ -419,9 +475,9 @@ const openSetup = (): void => {
 };
 
 dom.btnAddWord.addEventListener('click', () => {
-  addWordField();
-  const inputs = dom.wordFields.querySelectorAll('input');
-  inputs[inputs.length - 1]?.focus();
+  addPlayerRow();
+  const names = dom.wordFields.querySelectorAll<HTMLInputElement>('input[name="name"]');
+  names[names.length - 1]?.focus();
 });
 
 dom.btnSetupCancel.addEventListener('click', () => dom.dlgSetup.close());
@@ -437,12 +493,17 @@ dom.dlgSetup.addEventListener('close', () => {
 
 dom.setupForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  const words = normalizeWords(Array.from(dom.wordFields.querySelectorAll('input'), (i) => i.value));
+  const rows = Array.from(dom.wordFields.querySelectorAll('.player-row'), (row) => ({
+    name: row.querySelector<HTMLInputElement>('input[name="name"]')?.value ?? '',
+    word: row.querySelector<HTMLInputElement>('input[name="word"]')?.value ?? '',
+  }));
+  const words = normalizeWords(rows.map((r) => r.word));
+  const players = playerNames(rows);
   dom.btnStart.disabled = true;
   dom.setupError.textContent = '';
   void (async () => {
     try {
-      const game = await createGame(randomSalt(), words, Date.now());
+      const game = await createGame(randomSalt(), words, players, Date.now());
       dom.dlgSetup.close();
       commitGame(game, { commitExpanded: null });
       toast(

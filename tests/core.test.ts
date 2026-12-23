@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractChunks, rollDice, rollDiceDetailed, rollPlaintext } from '../src/core/dice';
-import { createGame, exportGame, parseGame, rollNext, verifyGame, type Game } from '../src/core/game';
+import { createGame, exportGame, parseGame, playerNames, rollNext, verifyGame, type Game } from '../src/core/game';
 import {
   activeRolls,
   addRoll,
@@ -13,7 +13,7 @@ import {
   type History,
 } from '../src/core/history';
 import { commitKey, deriveKey } from '../src/core/keygen';
-import { sumDistribution, theoreticalProbability } from '../src/core/stats';
+import { sumDistribution, theoreticalProbability, turnTotals } from '../src/core/stats';
 
 const KEY = 0x0123456789abcdef0123n;
 const SALT = new Uint8Array(16).map((_, i) => i * 7 + 1);
@@ -122,6 +122,29 @@ describe('stats', () => {
     expect(dist.find((d) => d.sum === 7)).toMatchObject({ count: 1, observed: 1 });
     expect(dist.find((d) => d.sum === 12)).toMatchObject({ count: 0 });
   });
+
+  it('adds each turn, from a roll to the next active roll, to the player in rotation', () => {
+    // rolls at 0, 10, 25, 40 by players 0, 1, 2, 0; the last turn is still running at 50
+    let h = emptyHistory;
+    for (const at of [0, 10, 25, 40]) h = addRoll(h, { d1: 1, d2: 1, at });
+    expect(turnTotals(activeRolls(h), 3, 50)).toEqual([10 + 10, 15, 15]);
+    // an undone roll does not start a turn: the time runs on for the player before it
+    expect(turnTotals(activeRolls(undo(h)), 3, 50)).toEqual([10, 15, 25]);
+    expect(turnTotals(activeRolls(h), 0, 50)).toEqual([]);
+  });
+});
+
+describe('players', () => {
+  it('keeps the turn order, skips blank rows and names the unnamed by their place', () => {
+    const rows = [
+      { name: ' 太郎 ', word: '' },
+      { name: '', word: '' },
+      { name: '', word: 'secret' },
+      { name: '美咲', word: 'x' },
+    ];
+    expect(playerNames(rows)).toEqual(['太郎', 'プレイヤー2', '美咲']);
+    expect(playerNames([{ name: '', word: '' }])).toEqual([]);
+  });
 });
 
 describe('key generation & commitment', () => {
@@ -147,7 +170,7 @@ describe('key generation & commitment', () => {
 
 describe('game: verify & persistence', () => {
   const play = async (): Promise<Game> => {
-    let g = await createGame(SALT, ['brick', 'wool'], 0);
+    let g = await createGame(SALT, ['brick', 'wool'], ['A', 'B'], 0);
     for (let i = 0; i < 10; i++) g = rollNext(g, 1000 + i);
     return { ...g, history: undo(g.history) };
   };
@@ -172,6 +195,10 @@ describe('game: verify & persistence', () => {
     expect(() => parseGame({ ...g, keyHex: 'zz' })).toThrow(/keyHex/);
     expect(() => parseGame({ ...g, history: { ...g.history, nextCounter: 1 } })).toThrow(/カウンタ/);
     expect(() => parseGame(null)).toThrow();
+    // a game saved before players existed still loads, without players
+    const { players: _, ...old } = g;
+    expect(parseGame(JSON.parse(JSON.stringify(old))).players).toEqual([]);
+    expect(() => parseGame({ ...g, players: [1] })).toThrow(/players/);
   });
 
   it('cannot roll after reveal', async () => {

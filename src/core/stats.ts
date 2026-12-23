@@ -15,7 +15,16 @@ export interface SumStat {
   readonly expected: number;
 }
 
-export const sumDistribution = (rolls: readonly Roll[]): SumStat[] => {
+/**
+ * Milliseconds each player spent on their turns. A Catan turn opens with the roll, so active roll i starts
+ * player (i mod players)'s turn, which lasts until the next active roll, or until `end` for the turn still running.
+ */
+export const turnTotals = (rolls: readonly Roll[], players: number, end: number): number[] =>
+  Array.from({ length: players }, (_, p) =>
+    rolls.reduce((ms, r, i) => (i % players === p ? ms + Math.max(0, (rolls[i + 1]?.at ?? end) - r.at) : ms), 0),
+  );
+
+export const sumDistribution =(rolls: readonly Roll[]): SumStat[] => {
   const counts = rolls.reduce((m, r) => m.set(sumOf(r), (m.get(sumOf(r)) ?? 0) + 1), new Map<number, number>());
   const n = rolls.length;
   return SUMS.map((sum) => {

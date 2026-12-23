@@ -247,7 +247,8 @@ const renderTurns = (game: PublicGame | null): void => {
   dom.turnsBox.hidden = game === null || game.players.length === 0;
   if (game === null || game.players.length === 0) return;
   const totals = turnTotals(activeRolls(game.history), game.players.length, game.revealedAt ?? clockNow());
-  const now = currentPlayer(game);
+  // after the reveal nobody has a turn: no peg
+  const now = game.phase === 'revealed' ? -1 : currentPlayer(game);
   dom.turns.replaceChildren(
     ...game.players.map((name, i) => {
       const li = document.createElement('li');
@@ -263,6 +264,8 @@ const renderTurns = (game: PublicGame | null): void => {
 };
 
 const renderClockLabel = (game: PublicGame | null): void => {
+  // after the reveal nobody has a turn, and the 終了 written below needs no label
+  dom.clockLabel.hidden = game?.phase === 'revealed';
   const i = game === null ? -1 : currentPlayer(game);
   const name = game?.players[i];
   // whose turn is the headline: the time right under it reads as that player's, so it needs no label of its own

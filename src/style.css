@@ -24,6 +24,8 @@
 }
 
 body {
+  /* Japanese wraps between phrases, not inside a word (Chromium; others ignore it and wrap as before) */
+  word-break: auto-phrase;
   background: linear-gradient(160deg, var(--color-felt-hi), var(--color-felt-lo)), var(--color-felt);
   display: flex;
   flex-direction: column;
@@ -485,9 +487,10 @@ legend { margin-bottom: var(--space-xs); padding: 0; font-weight: 700; }
 fieldset label, .row { display: flex; align-items: center; gap: var(--space-xs); }
 .row { margin: var(--space-sm) 0; }
 .checks { display: grid; gap: var(--space-2xs); margin: var(--space-md) 0; padding: 0; list-style: none; }
-.checks li { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-input); background: var(--color-paper-2); font-weight: 500; }
+/* the passed checks read as a plain list; only a failed one is set in a brick box, so it is the one the eye finds */
+.checks li { padding: var(--space-2xs) 0; font-weight: 500; }
 .checks li.ok::before { content: "✓ "; color: var(--color-success); font-weight: 700; }
-.checks li.ng { background: var(--color-brick); color: var(--color-brick-ink); }
+.checks li.ng { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-input); background: var(--color-brick); color: var(--color-brick-ink); }
 .checks li.ng::before { content: "✗ "; font-weight: 700; }
 .reveal-values { display: grid; gap: var(--space-xs); margin: 0; }
 .reveal-values > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--space-sm); }

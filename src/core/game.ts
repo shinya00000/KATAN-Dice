@@ -2,8 +2,9 @@ import { bytesToBigInt, bytesToHex, hexToBytes } from '../crypto/bytes';
 import type { Die } from './dice';
 import { rollDice } from './dice';
 import type { History, Roll, RollStatus } from './history';
-import { addRoll } from './history';
+import { addRoll, emptyHistory } from './history';
 import { commitKey, deriveKey, KEY_BYTES, keyToHex, SALT_BYTES } from './keygen';
+import { isRecord } from './settings';
 
 export type GamePhase = 'playing' | 'revealed';
 
@@ -31,7 +32,7 @@ export const createGame = async (salt: Uint8Array, words: readonly string[], now
     commitment: await commitKey(key),
     createdAt: now,
     revealedAt: null,
-    history: { log: [], nextCounter: 0 },
+    history: emptyHistory,
   };
 };
 
@@ -82,8 +83,6 @@ export class GameParseError extends Error {
     this.name = 'GameParseError';
   }
 }
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const field = <T>(o: Record<string, unknown>, name: string, check: (v: unknown) => v is T, what: string): T => {
   const v = o[name];

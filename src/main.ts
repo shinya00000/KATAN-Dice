@@ -3,9 +3,9 @@ import { rollDiceDetailed, rollTrace, type Die } from './core/dice';
 import { createGame, exportGame, gameKey, reveal, rollNext, verifyGame, type Game } from './core/game';
 import { activeRolls, canRedo, canUndo, currentRoll, redo, sumOf, undo } from './core/history';
 import { normalizeWords, randomSalt } from './core/keygen';
-import { isThemeSetting, resolveTheme, type Settings, type ThemeSetting } from './core/settings';
+import { isDiceColor, isThemeSetting, isThinkSeconds, resolveTheme, type Settings, type ThemeSetting } from './core/settings';
 import { sumDistribution } from './core/stats';
-import { loadGame, loadSettings, saveGame, saveSettings } from './core/storage';
+import { errorMessage, GAME_KEY, loadGame, loadSettings, saveGame, saveSettings } from './core/storage';
 import { playRobber } from './ui/sound';
 import { cipherViewHtml, dieSvg, dieTheme, formatElapsed, histogramSvg, recentHtml } from './ui/views';
 import { startWakeLock, type WakeStatus } from './ui/wakeLock';
@@ -101,8 +101,6 @@ const setState = (patch: Partial<AppState>): void => {
   state = { ...state, ...patch };
   render();
 };
-
-const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 let toastTimer: number | undefined;
 const toast = (message: string, kind: 'error' | 'info' = 'error'): void => {
@@ -225,7 +223,7 @@ const render = (): void => {
   dom.count.textContent = String(active.length);
   dom.voided.textContent = cancelled > 0 ? `（取消 ${cancelled}）` : '';
   renderCommitment(game);
-  dom.chart.innerHTML = histogramSvg(sumDistribution(active), active.length, true);
+  dom.chart.innerHTML = histogramSvg(sumDistribution(active), active.length);
 
   const [wake, wakeClass, wakeTitle] = wakeText(state.wake);
   dom.wake.textContent = wake;
@@ -432,6 +430,10 @@ dom.btnSetupCancel.addEventListener('click', () => dom.dlgSetup.close());
 dom.dlgSetup.addEventListener('cancel', (e) => {
   if (state.game === null) e.preventDefault();
 });
+// Chrome ignores that preventDefault until the page has had a user gesture: reopen instead
+dom.dlgSetup.addEventListener('close', () => {
+  if (state.game === null) dom.dlgSetup.showModal();
+});
 
 dom.setupForm.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -543,7 +545,8 @@ dom.btnExport.addEventListener('click', () => {
   const blob = new Blob([exportGame(g)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const stamp = new Date(g.createdAt).toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  // 'sv' formats local time as "YYYY-MM-DD hh:mm:ss" (toISOString would be UTC)
+  const stamp = new Date(g.createdAt).toLocaleString('sv').slice(0, 16).replace(/[: ]/g, '-');
   a.href = url;
   a.download = `katan-dice-${stamp}.json`;
   a.click();
@@ -594,15 +597,13 @@ dom.dlgSettings.querySelectorAll<HTMLInputElement>('input[name="theme"]').forEac
 
 dom.dlgSettings.querySelectorAll<HTMLInputElement>('input[name="diceColor"]').forEach((radio) =>
   radio.addEventListener('change', () => {
-    if (radio.value === 'classic' || radio.value === 'redYellow') {
-      applySettings({ ...state.settings, diceColor: radio.value });
-    }
+    if (isDiceColor(radio.value)) applySettings({ ...state.settings, diceColor: radio.value });
   }),
 );
 
 dom.setThink.addEventListener('change', () => {
   const v = Number(dom.setThink.value);
-  if (Number.isInteger(v) && v >= 10 && v <= 3600) {
+  if (isThinkSeconds(v)) {
     applySettings({ ...state.settings, thinkSeconds: v });
   } else {
     toast('長考の目安は 10〜3600 秒の整数で指定してください');
@@ -618,6 +619,13 @@ dom.setSound.addEventListener('change', () => applySettings({ ...state.settings,
 const loaded = loadGame();
 if (!loaded.ok) toast(`${loaded.error}。新しいゲームを始めてください。`);
 state = { ...state, game: loaded.ok ? loaded.value : null };
+// another tab of this site rolled or started a game: adopt it, so a counter is never rolled twice
+window.addEventListener('storage', (e) => {
+  if (e.key !== GAME_KEY) return;
+  const r = loadGame();
+  if (r.ok) setState({ game: r.value });
+  else toast(r.error);
+});
 applyTheme(state.settings.theme);
 render();
 window.setInterval(updateTimer, 250);

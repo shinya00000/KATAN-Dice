@@ -12,6 +12,14 @@ describe('settings: theme', () => {
     expect(parseSettings({ ...defaultSettings, theme: 'system' }).theme).toBe('system');
   });
 
+  it('keeps any whole second count in 10..3600 and only known dice colours', () => {
+    expect(parseSettings({ ...defaultSettings, thinkSeconds: 125 }).thinkSeconds).toBe(125);
+    expect(parseSettings({ ...defaultSettings, thinkSeconds: 5 }).thinkSeconds).toBe(120);
+    expect(parseSettings({ ...defaultSettings, thinkSeconds: 12.5 }).thinkSeconds).toBe(120);
+    expect(parseSettings({ ...defaultSettings, diceColor: 'redYellow' }).diceColor).toBe('redYellow');
+    expect(parseSettings({ ...defaultSettings, diceColor: 'blue' }).diceColor).toBe('classic');
+  });
+
   it('resolves "system" with the OS preference', () => {
     expect(resolveTheme('system', true)).toBe('light');
     expect(resolveTheme('system', false)).toBe('dark');
@@ -50,13 +58,5 @@ describe('3D die rendering', () => {
     expect(b).toContain('url(#die2-face)');
     expect(b).not.toContain('die1-');
     expect(a.match(/<circle /g)).toHaveLength(3); // one flat pip per eye, no extra shadow circles
-  });
-
-  it('lighten / darken stay within #rrggbb and reject bad input', async () => {
-    const { lighten, darken } = await import('../src/ui/views');
-    expect(lighten('#000000', 1)).toBe('#ffffff');
-    expect(darken('#ffffff', 1)).toBe('#000000');
-    expect(lighten('#808080', 0)).toBe('#808080');
-    expect(() => darken('red', 0.1)).toThrow(/invalid colour/);
   });
 });

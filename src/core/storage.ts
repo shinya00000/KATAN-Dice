@@ -1,21 +1,21 @@
 import { parseGame, type Game } from './game';
 import { defaultSettings, parseSettings, type Settings } from './settings';
 
-const GAME_KEY = 'katan-dice/v1/game';
+export const GAME_KEY = 'katan-dice/v1/game';
 const SETTINGS_KEY = 'katan-dice/v1/settings';
 
 export type LoadResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: string };
 
-const describe = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+export const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const readJson = (key: string): LoadResult<unknown> => {
   try {
     const text = localStorage.getItem(key);
     return { ok: true, value: text === null ? null : (JSON.parse(text) as unknown) };
   } catch (e) {
-    return { ok: false, error: `localStorage の読み込みに失敗しました: ${describe(e)}` };
+    return { ok: false, error: `localStorage の読み込みに失敗しました: ${errorMessage(e)}` };
   }
 };
 
@@ -25,7 +25,7 @@ const writeJson = (key: string, value: unknown): LoadResult<null> => {
     else localStorage.setItem(key, JSON.stringify(value));
     return { ok: true, value: null };
   } catch (e) {
-    return { ok: false, error: `localStorage への保存に失敗しました: ${describe(e)}` };
+    return { ok: false, error: `localStorage への保存に失敗しました: ${errorMessage(e)}` };
   }
 };
 
@@ -36,7 +36,7 @@ export const loadGame = (): LoadResult<Game | null> => {
   try {
     return { ok: true, value: parseGame(r.value) };
   } catch (e) {
-    return { ok: false, error: describe(e) };
+    return { ok: false, error: errorMessage(e) };
   }
 };
 

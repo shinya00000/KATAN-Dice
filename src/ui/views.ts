@@ -29,20 +29,6 @@ interface DieTheme {
 export const dieTheme = (color: DiceColor, which: 1 | 2): DieTheme =>
   color === 'redYellow' ? { kind: which === 1 ? 'red' : 'yellow' } : { kind: 'classic' };
 
-const HEX6 = /^#([0-9a-f]{6})$/i;
-
-/** linear mix of a #rrggbb colour towards white (255) or black (0) */
-const mix = (hex: string, target: 0 | 255, t: number): string => {
-  const m = HEX6.exec(hex);
-  if (m === null || m[1] === undefined) throw new Error(`invalid colour: ${hex}`);
-  const n = parseInt(m[1], 16);
-  return `#${[n >> 16, (n >> 8) & 255, n & 255]
-    .map((c) => Math.round(c + (target - c) * t).toString(16).padStart(2, '0'))
-    .join('')}`;
-};
-export const lighten = (hex: string, t: number): string => mix(hex, 255, t);
-export const darken = (hex: string, t: number): string => mix(hex, 0, t);
-
 // face occupies (3,3)–(97,97); pip layout is defined on a 100×100 grid and mapped onto it
 const FACE = { x: 3, y: 3, size: 94 } as const;
 const pipPos = ([x, y]: readonly [number, number]): [number, number] => [
@@ -81,29 +67,19 @@ export const dieSvg = (value: Die | null, theme: DieTheme, id: string): string =
 // ---------------------------------------------------------------------------
 // histogram (observed vs. theoretical triangle)
 
-const fmtPct = (p: number): string => `${Math.round(p * 100)}%`;
-
-/** `compact`: drawn at its real pixel size for the record band (no y axis, no grid) */
-export const histogramSvg = (stats: readonly SumStat[], total: number, compact = false): string => {
-  const W = compact ? 440 : 520;
-  const H = compact ? 150 : 300;
-  const m = compact ? { l: 2, r: 2, t: 18, b: 22 } : { l: 40, r: 10, t: 22, b: 30 };
+/** drawn at its real pixel size for the record band (no y axis, no grid) */
+export const histogramSvg = (stats: readonly SumStat[], total: number): string => {
+  const W = 440;
+  const H = 150;
+  const m = { l: 2, r: 2, t: 18, b: 22 };
   const iw = W - m.l - m.r;
   const ih = H - m.t - m.b;
   const peak = Math.max(...stats.map((s) => Math.max(s.observed, s.expected)));
-  // "nice" grid step so that there are at most ~5 grid lines
+  // round the top of the scale up to a "nice" step
   const step = [0.05, 0.1, 0.2, 0.25, 0.5].find((st) => (peak * 1.12) / st <= 5) ?? 0.5;
   const yMax = Math.min(1, Math.max(0.2, Math.ceil((peak * 1.12) / step) * step));
   const y = (p: number): number => m.t + ih - (p / yMax) * ih;
   const slot = iw / stats.length;
-
-  const grid: string[] = [];
-  for (let p = 0; !compact && p <= yMax + 1e-9; p += step) {
-    grid.push(
-      `<line x1="${m.l}" x2="${W - m.r}" y1="${y(p)}" y2="${y(p)}" class="grid"/>` +
-        `<text x="${m.l - 6}" y="${y(p) + 4}" text-anchor="end" class="axis">${fmtPct(p)}</text>`,
-    );
-  }
 
   const bars = stats.map((s, i) => {
     const cx = m.l + slot * (i + 0.5);
@@ -117,12 +93,11 @@ export const histogramSvg = (stats: readonly SumStat[], total: number, compact =
         ? `<rect x="${cx - ow / 2}" y="${y(s.observed)}" width="${ow}" height="${y(0) - y(s.observed)}" rx="1.5" class="observed${seven}"><title>実測 ${s.sum}: ${s.count}回 (${(s.observed * 100).toFixed(1)}%)</title></rect>`
         : '';
     const count = s.count > 0 ? `<text x="${cx}" y="${y(s.observed) - 6}" text-anchor="middle" class="count${seven}">${s.count}</text>` : '';
-    const label = `<text x="${cx}" y="${H - m.b + (compact ? 16 : 19)}" text-anchor="middle" class="xlabel${seven}">${s.sum}</text>`;
+    const label = `<text x="${cx}" y="${H - m.b + 16}" text-anchor="middle" class="xlabel${seven}">${s.sum}</text>`;
     return expected + observed + count + label;
   });
 
   return `<svg viewBox="0 0 ${W} ${H}" class="histogram" role="img" aria-label="出目の合計の分布（${total}投）">
-  ${grid.join('')}
   ${bars.join('')}
   <line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" class="baseline"/>
 </svg>`;

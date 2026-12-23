@@ -333,9 +333,7 @@ kbd {
 .lg-expected { background: color-mix(in oklab, var(--on-kraft) 35%, transparent); }
 .chart { display: block; }
 .histogram { display: block; width: 100%; height: auto; }
-.histogram .grid { stroke: color-mix(in oklab, var(--on-kraft) 20%, transparent); stroke-width: 1; }
 .histogram .baseline { stroke: color-mix(in oklab, var(--on-kraft) 55%, transparent); }
-.histogram .axis { fill: var(--on-kraft); font-size: 12px; font-family: var(--font-body); font-variant-numeric: tabular-nums; }
 .histogram .expected { fill: color-mix(in oklab, var(--on-kraft) 35%, transparent); }
 .histogram .observed { fill: var(--on-kraft); }
 .histogram .count, .histogram .xlabel { fill: var(--on-kraft); font-family: var(--font-body); font-weight: 600; font-variant-numeric: tabular-nums; }

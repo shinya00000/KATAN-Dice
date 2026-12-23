@@ -33,8 +33,6 @@ export const KATAN_ROUNDS = 254;
 export const KEY_BITS = 80;
 const KEY_MASK = (1n << 80n) - 1n;
 
-export const katanParams = (variant: KatanVariant): VariantParams => PARAMS[variant];
-
 /**
  * Irregular-update sequence IR. It is the output of an 8-bit LFSR
  * (state all-ones, feedback T7^T6^T4^T2) — identical to the table in katan.c.
@@ -196,4 +194,3 @@ export const katanDecrypt = (variant: KatanVariant, key: bigint, cipher: bigint,
 
 export const katan64Encrypt = (key: bigint, plain: bigint): bigint => katanEncrypt(64, key, plain);
 export const katan64EncryptTrace = (key: bigint, plain: bigint): KatanTrace => katanEncryptTrace(64, key, plain);
-export const katan64Decrypt = (key: bigint, cipher: bigint): bigint => katanDecrypt(64, key, cipher);

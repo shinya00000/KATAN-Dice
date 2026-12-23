@@ -18,8 +18,11 @@
     <meta property="og:locale" content="ja_JP" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='6' y='6' width='88' height='88' rx='20' fill='%23e9b949'/%3E%3Ccircle cx='30' cy='30' r='9'/%3E%3Ccircle cx='50' cy='50' r='9'/%3E%3Ccircle cx='70' cy='70' r='9'/%3E%3C/svg%3E" />
-    <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
-    <link href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" />
+    <!-- the clocks' digits only (text=…): a rounded face whose digits all share one width -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700&text=0123456789%3A-&display=swap" rel="stylesheet" />
     <script>
       // apply the saved theme before first paint (avoids a flash of the wrong theme)
       (function () {
@@ -34,7 +37,7 @@
     </script>
   </head>
   <body>
-    <header class="topbar cut">
+    <header class="topbar">
       <h1 class="brand"><span class="k">KATAN</span> Dice <small>共通鍵暗号で振るサイコロ</small></h1>
       <div class="top-actions">
         <span class="badge" id="phase-badge" hidden>鍵公開済み</span>
@@ -52,12 +55,13 @@
     </header>
 
     <main class="board">
-      <div class="dice-stage cut" id="dice-stage" aria-label="サイコロ">
+      <div class="dice-stage" id="dice-stage" aria-label="サイコロ">
         <div class="dice">
           <div class="die" id="die1"></div>
           <div class="die" id="die2"></div>
         </div>
-        <div class="robber cut" id="robber" aria-hidden="true" hidden><span>7</span>盗賊が動きます</div>
+        <span class="sum" id="sum" aria-live="polite"></span>
+        <div class="robber" id="robber" aria-hidden="true" hidden><span>7</span>盗賊が動きます</div>
       </div>
 
       <div class="controls">
@@ -71,7 +75,7 @@
         <p class="clock-label" id="clock-label">サイコロを振ってからの時間</p>
         <div class="timer" id="timer">--:--</div>
         <div class="think" id="think"></div>
-        <p class="clock-line"><span class="sum" id="sum" aria-live="polite"></span><span class="count-line"><b id="count">0</b> 投 <span id="voided"></span></span></p>
+        <p class="clock-line"><span class="count-line"><b id="count">0</b> 投 <span id="voided"></span></span></p>
         <div class="turns-box" id="turns-box" hidden>
           <p class="turns-head">手番の合計時間</p>
           <ol class="turns" id="turns"></ol>
@@ -87,11 +91,11 @@
             <p class="formula-hint"><code>Com = SHA-256("katan-dice/v1/commit:" ‖ K)</code>　K は16進文字列ではなく10バイトの値</p>
           </div>
         </div>
-        <div class="wake-line" id="wake">スリープ防止: 確認中…</div>
+        <div class="wake-line on" id="wake" title="画面が自動で消えないようにしています" hidden>スリープ防止: ● 有効</div>
       </section>
     </main>
 
-    <section class="record cut" aria-label="出目の記録と分布">
+    <section class="record" aria-label="出目の記録と分布">
       <div class="record-in">
         <div class="record-log">
           <h2 class="record-head">直近の出目（右が新しい）</h2>
@@ -111,17 +115,17 @@
     <dialog id="dlg-setup" class="dialog">
       <form method="dialog" id="setup-form">
         <h2>新しいゲーム</h2>
-        <p>
-          手番の順に、各プレイヤーが<strong>名前</strong>と<strong>合言葉</strong>を入力します（合言葉の入力中、ほかの人は画面から目をそらしてください）。
-          空欄の行は無視されます。名前は手番の合計時間に使い、合言葉はゲーム終了時に公開されます。
-        </p>
+        <p>手番の順に、名前と合言葉を入れてください。合言葉はゲームの最後に公開されます。入力中、ほかの人は画面から目をそらしてください。</p>
         <div class="words" id="word-fields"></div>
         <button type="button" class="btn ghost small" id="btn-add-word">＋ プレイヤーを追加</button>
-        <div class="formula">
-          <code>K = trunc<sub>80</sub>( H(D‖"r:"‖r) ⊕ H(D‖"w1:"‖w<sub>1</sub>) ⊕ H(D‖"w2:"‖w<sub>2</sub>) ⊕ … )</code>
-          <code>Com = H(D‖"commit:"‖K)</code>
-          <span>H = SHA-256、D = <code>"katan-dice/v1/"</code>、r = ブラウザが生成する128bit乱数</span>
-        </div>
+        <details class="formula-more">
+          <summary>仕組みを見る</summary>
+          <div class="formula">
+            <code>K = trunc<sub>80</sub>( H(D‖"r:"‖r) ⊕ H(D‖"w1:"‖w<sub>1</sub>) ⊕ H(D‖"w2:"‖w<sub>2</sub>) ⊕ … )</code>
+            <code>Com = H(D‖"commit:"‖K)</code>
+            <span>H = SHA-256、D = <code>"katan-dice/v1/"</code>、r = ブラウザが生成する128bit乱数</span>
+          </div>
+        </details>
         <p class="error" id="setup-error" role="alert"></p>
         <div class="dialog-actions">
           <button type="button" class="btn ghost" id="btn-setup-cancel">キャンセル</button>

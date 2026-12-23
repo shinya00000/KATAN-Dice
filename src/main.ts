@@ -214,20 +214,6 @@ const renderCipherFinal = (game: Game | null): void => {
   });
 };
 
-/** [label, css class, tooltip] — kept short; details go to the tooltip */
-const wakeText = (w: WakeStatus): [string, string, string] => {
-  switch (w.kind) {
-    case 'active':
-      return ['スリープ防止: ● 有効', 'wake-line on', '画面が自動で消えないようにしています'];
-    case 'released':
-      return ['スリープ防止: 一時停止中', 'wake-line', '画面に戻ると再開します'];
-    case 'unsupported':
-      return ['スリープ防止: 非対応', 'wake-line', 'このブラウザは Screen Wake Lock API に対応していません'];
-    case 'error':
-      return ['スリープ防止: 利用不可', 'wake-line', w.message];
-  }
-};
-
 const shortHex = (h: string): string => (h.length > 16 ? `${h.slice(0, 8)}…${h.slice(-6)}` : h);
 
 const renderCommitment = (game: PublicGame | null): void => {
@@ -279,6 +265,8 @@ const renderTurns = (game: PublicGame | null): void => {
 const renderClockLabel = (game: PublicGame | null): void => {
   const i = game === null ? -1 : currentPlayer(game);
   const name = game?.players[i];
+  // whose turn is the headline: the time right under it reads as that player's, so it needs no label of its own
+  dom.clockLabel.classList.toggle('turn', name !== undefined);
   if (name === undefined) {
     dom.clockLabel.textContent = 'サイコロを振ってからの時間';
     return;
@@ -286,7 +274,7 @@ const renderClockLabel = (game: PublicGame | null): void => {
   const who = document.createElement('b');
   who.className = 'whose';
   who.textContent = name;
-  dom.clockLabel.replaceChildren(who, 'の番 ・ 振ってからの時間');
+  dom.clockLabel.replaceChildren(who, 'の番');
 };
 
 const updateTimer = (): void => {
@@ -404,10 +392,8 @@ const render = (): void => {
   renderClockLabel(game);
   dom.chart.innerHTML = histogramSvg(sumDistribution(active), active.length);
 
-  const [wake, wakeClass, wakeTitle] = wakeText(state.wake);
-  dom.wake.textContent = wake;
-  dom.wake.className = wakeClass;
-  dom.wake.title = wakeTitle;
+  // shown only while it works: when the browser has no wake lock there is nothing the players could do about it
+  dom.wake.hidden = state.wake.kind !== 'active';
 
   updateTimer();
 };
@@ -1028,7 +1014,11 @@ if (viewing) {
 applyTheme(state.settings.theme);
 render();
 window.setInterval(updateTimer, 250);
-startWakeLock((wake) => setState({ wake }));
+startWakeLock((wake) => {
+  // no longer on screen, so keep the reason where a developer can find it
+  if (wake.kind === 'error') console.warn(`スリープ防止を使えません: ${wake.message}`);
+  setState({ wake });
+});
 if (!viewing) {
   // a reload rejoins the room this device was hosting
   const room = SYNC_URL === '' ? null : loadRoom();

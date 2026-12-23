@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
   --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
   --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
@@ -8,38 +8,45 @@
   --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
   --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
-  --color-paper: oklch(97% 0.012 95); --color-paper-2: oklch(94.5% 0.018 95); --color-paper-3: oklch(91% 0.022 95);
-  --color-ink: oklch(20% 0.014 255); --color-ink-2: oklch(29% 0.014 255); --color-muted: oklch(47% 0.014 255);
-  --color-rule: oklch(87% 0.016 95);
-  --color-accent: oklch(87% 0.175 96); --color-accent-deep: oklch(72% 0.16 92); --color-accent-ink: oklch(20% 0.014 255);
-  --color-accent-2: oklch(50% 0.17 250); --color-accent-3: oklch(70% 0.2 22);
-  --color-mint: oklch(82% 0.15 152); --color-mint-deep: oklch(48% 0.12 155); --color-focus: oklch(50% 0.17 250);
-  --color-card: oklch(98.8% 0.007 95); --color-edge: oklch(83% 0.04 88); --color-fringe: oklch(99.2% 0.006 95);
-  --color-kraft: oklch(63% 0.085 62); --color-sand: oklch(77% 0.1 76); --color-sugar: oklch(89% 0.035 236);
-  --color-hill-1: oklch(94.5% 0.03 118); --color-hill-2: oklch(91.5% 0.045 135); --color-leaf: oklch(64% 0.15 150);
-  /* Chillax has no Japanese glyphs: kana and kanji fall through to a rounded gothic of the same feel.
-     No ui-rounded / ui-monospace: in iOS Safari they draw a missing glyph (kana, ⋯) as a box instead of passing it on */
-  --font-display: "Chillax", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif; --font-body: var(--font-display);
-  --font-outlier: "Geist Mono", Menlo, monospace;
-  --radius-card: 24px; --radius-stock: 16px; --radius-input: 14px; --radius-pill: 999px; --rule-hair: 1px;
-  --shadow-card: 0 1px 2px oklch(20% 0.014 255 / 0.06), 0 12px 28px -14px oklch(20% 0.014 255 / 0.22);
-  --shadow-paper: drop-shadow(0 0 0.6px oklch(20% 0.014 255 / 0.32)) drop-shadow(1.5px 2.5px 1.5px oklch(20% 0.014 255 / 0.1)) drop-shadow(6px 14px 16px oklch(20% 0.014 255 / 0.13));
-  --tracking-display: -0.03em; --display-weight: 600;
+  /* the table: felt in a plywood frame, walnut pieces, chalk writing, a brick button and a brass peg */
+  --color-felt: #22382E; --color-felt-2: #2B4438; --color-felt-hi: #294236; --color-felt-lo: #1D3128; --color-felt-shade: #1A2A22;
+  --color-birch: #E4CDA4; --color-birch-2: #C9A776;
+  --color-walnut: #2B2018; --color-walnut-2: #3A2C20; --color-walnut-shade: #1C140E; --color-walnut-muted: #625240;
+  --color-ivory: #F4ECDC;
+  --color-brick: #B5452D; --color-brick-deep: #86311F; --color-brick-ink: #FBF1E2;
+  --color-brass: #D2A443; --color-brass-deep: #8A6A22;
+  --color-seam: rgb(0 0 0 / 0.18);
+  /* the page is felt, written in chalk */
+  --color-paper: var(--color-felt); --color-paper-2: #314D3F; --color-paper-3: #3A5848;
+  --color-ink: #F1E8D6; --color-ink-2: #E3DAC6; --color-muted: #C6C2AE;
+  --color-rule: rgb(241 232 214 / 0.18);
+  --color-accent: var(--color-brass); --color-accent-ink: var(--color-walnut); --color-focus: var(--color-brass);
+  --color-error: #F2A48C; --color-success: #9FD6A8;
+  /* Zen Maru Gothic (a rounded gothic) from Google Fonts; until it loads (or offline) the system's rounded gothic stands in */
+  --font-display: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", sans-serif; --font-body: var(--font-display);
+  /* code and hashes in the same rounded face: a monospace would be the one square face on the page */
+  --font-outlier: var(--font-display);
+  /* the running clocks: Zen Maru's digits are proportional, so a ticking time would shift every second.
+     Nunito (loaded with only 0-9, ":" and "-") has even-width rounded digits; any other character, like 終了, falls to Zen Maru */
+  --font-figures: "Nunito", var(--font-display);
+  --radius-card: 24px; --radius-input: 12px; --radius-pill: 999px; --rule-hair: 1px;
+  --shadow-lift: 0 18px 36px -12px rgb(8 16 12 / 0.6);
+  --tracking-display: 0; --display-weight: 700;
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); --ease-snap: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* dark: the same system re-derived (dark-mode.md), never inverted; hue never moves. Shadows off, elevation is lightness. */
 :root[data-theme='dark'] {
+  /* night: the same table with the lamp turned down; the bright plywood is dimmed most, since it is the largest light area */
   color-scheme: dark;
-  --color-paper: oklch(16% 0.012 95); --color-paper-2: oklch(19% 0.014 95); --color-paper-3: oklch(22% 0.016 95);
-  --color-ink: oklch(94% 0.012 255); --color-ink-2: oklch(85% 0.012 255); --color-muted: oklch(72% 0.014 255);
-  --color-rule: oklch(31% 0.016 95);
-  --color-accent: oklch(87% 0.145 96); --color-accent-deep: oklch(66% 0.13 92); --color-accent-ink: oklch(20% 0.014 255);
-  --color-accent-2: oklch(74% 0.13 250); --color-accent-3: oklch(74% 0.17 22);
-  --color-mint: oklch(78% 0.12 152); --color-mint-deep: oklch(70% 0.11 155); --color-focus: oklch(74% 0.13 250);
-  --color-card: oklch(22% 0.014 95); --color-edge: oklch(12% 0.012 95); --color-fringe: oklch(27% 0.016 95);
-  --color-kraft: oklch(42% 0.065 62); --color-sand: oklch(52% 0.08 76); --color-sugar: oklch(27% 0.03 236);
-  --color-error: oklch(72% 0.16 27); --color-success: oklch(74% 0.11 150);
-  --shadow-card: 0 0 0 1px oklch(31% 0.016 95);
-  --shadow-paper: drop-shadow(0 0 0.6px oklch(8% 0.01 255 / 0.9));
+  --color-felt: #18271F; --color-felt-2: #1F3329; --color-felt-hi: #1C2E25; --color-felt-lo: #121D17; --color-felt-shade: #0E1712;
+  --color-birch: #B89F79; --color-birch-2: #9C845F;
+  --color-walnut-2: #33271C; --color-walnut-muted: #4A3D2F;
+  --color-ivory: #E3D9C6;
+  --color-brick: #9E3D28; --color-brick-deep: #6E2818; --color-brick-ink: #F3E6D3;
+  --color-brass: #B98F3A; --color-brass-deep: #6E541A;
+  --color-paper-2: #263D31; --color-paper-3: #2F4A3C;
+  --color-ink: #E2D9C6; --color-ink-2: #D2C9B6; --color-muted: #ACA894;
+  --color-rule: rgb(226 217 198 / 0.16);
+  --color-error: #E3957E; --color-success: #8CC496;
+  --shadow-lift: 0 18px 36px -12px rgb(0 0 0 / 0.7);
 }

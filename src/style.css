@@ -63,16 +63,21 @@ code, kbd { font-family: var(--font-outlier); }
   padding: var(--space-sm) var(--space-lg) var(--space-md);
   z-index: var(--z-sticky);
 }
-.brand { margin: 0; white-space: nowrap; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 600; letter-spacing: var(--tracking-display); line-height: 1; }
+/* the title keeps its width; on a narrow phone the sync pill gives way (ellipsis) instead of running over it */
+.brand { flex-shrink: 0; margin: 0; white-space: nowrap; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 600; letter-spacing: var(--tracking-display); line-height: 1; }
 .brand small { margin-left: var(--space-sm); font-size: var(--text-sm); font-weight: 500; letter-spacing: 0; color: var(--color-muted); }
-.top-actions { display: flex; align-items: center; gap: var(--space-xs); }
+.top-actions { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; }
 /* whether this device is linked to others: a pill that opens the link dialog (host) or offers to disconnect (viewer) */
-.sync-status { min-height: 36px; padding: 0 var(--space-sm); white-space: nowrap; border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-card); color: var(--color-ink-2); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+.sync-status { min-width: 0; min-height: 36px; padding: 0 var(--space-sm); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-card); color: var(--color-ink-2); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
 .sync-status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: var(--space-2xs); border-radius: 50%; background: var(--color-muted); vertical-align: 1px; }
 .sync-status.on::before { background: var(--color-success); }
 .sync-status.wait::before { background: var(--color-accent-deep); }
 .sync-status:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.sync-status[hidden] { display: none; }
+.sync-status .short { display: none; }
+@media (max-width: 40rem) {
+  .sync-status .full { display: none; }
+  .sync-status .short { display: inline; }
+}
 .badge { padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-paper); font-size: var(--text-sm); font-weight: 600; }
 
 .menu-wrap { position: relative; }
@@ -89,7 +94,6 @@ code, kbd { font-family: var(--font-outlier); }
   display: grid;
   gap: var(--space-3xs);
 }
-.menu[hidden] { display: none; }
 .menu-item {
   min-height: 44px;
   padding: 0 var(--space-sm);
@@ -157,7 +161,6 @@ code, kbd { font-family: var(--font-outlier); }
 .link-btn:hover { color: var(--color-ink); }
 .link-btn:active { color: var(--color-ink-2); }
 .link-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.link-btn[hidden] { display: none; }
 kbd {
   display: inline-block;
   padding: 0 var(--space-2xs);
@@ -241,7 +244,6 @@ kbd {
   pointer-events: none;
   transform: translateY(-50%) rotate(-2deg);
 }
-.robber[hidden] { display: none; }
 .robber span { font-size: 4.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .robber.show { animation: robber 1.9s var(--ease-snap) forwards; }
 @keyframes robber {
@@ -286,9 +288,7 @@ kbd {
 .commit-box code { font-size: var(--text-sm); color: var(--color-ink-2); word-break: break-all; }
 .commit-box.spotlight code { font-size: var(--text-md); font-weight: 600; color: var(--color-ink); }
 .commit-detail { display: flex; flex-direction: column; gap: var(--space-2xs); }
-.commit-detail[hidden] { display: none; }
 .commit-note { font-weight: 600; color: var(--color-ink); }
-.commit-note[hidden] { display: none; }
 .formula-hint { font-family: var(--font-outlier); font-size: var(--text-xs); }
 .wake-line { padding-top: var(--space-2xs); font-size: var(--text-xs); color: var(--color-muted); }
 .wake-line.on { color: var(--color-success); font-weight: 600; }

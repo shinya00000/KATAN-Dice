@@ -1,14 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
-import { isAllowedOrigin, isRoomId, isToken, route, type Role } from './route';
+import { CLOSE, isAllowedOrigin, isRoomId, isToken, route, type Role } from './route';
 
 /** a room nobody has used for a day is deleted */
 const IDLE_MS = 24 * 60 * 60 * 1000;
-
-// close codes 4000–4999 are ours; the page stops reconnecting on them
-const CLOSE_REPLACED = 4000; // another tab of the host took over
-const CLOSE_FORBIDDEN = 4003; // wrong host token
-const CLOSE_NO_ROOM = 4004; // no host ever opened this room, or it was ended / expired
-const CLOSE_ENDED = 4010; // the host closed the room
 
 const isOpen = (ws: WebSocket): boolean => ws.readyState === WebSocket.READY_STATE_OPEN;
 
@@ -40,15 +34,15 @@ export class Room extends DurableObject<Env> {
     const token = await this.ctx.storage.get<string>('token');
     const given = url.searchParams.get('token') ?? '';
     if (role === 'host' && (!isToken(given) || (token !== undefined && token !== given))) {
-      return refuse(CLOSE_FORBIDDEN, 'forbidden');
+      return refuse(CLOSE.forbidden, 'forbidden');
     }
-    if (role === 'viewer' && token === undefined) return refuse(CLOSE_NO_ROOM, 'no room');
+    if (role === 'viewer' && token === undefined) return refuse(CLOSE['no-room'], 'no room');
 
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server, [role]);
     if (role === 'host') {
       if (token === undefined) await this.ctx.storage.put('token', given);
-      for (const old of this.ctx.getWebSockets('host')) if (old !== server) old.close(CLOSE_REPLACED, 'replaced');
+      for (const old of this.ctx.getWebSockets('host')) if (old !== server) old.close(CLOSE.replaced, 'replaced');
     } else {
       const state = await this.ctx.storage.get<string>('state');
       if (state !== undefined) server.send(state);
@@ -89,7 +83,7 @@ export class Room extends DurableObject<Env> {
   }
 
   private async end(): Promise<void> {
-    for (const ws of this.ctx.getWebSockets()) if (isOpen(ws)) ws.close(CLOSE_ENDED, 'ended');
+    for (const ws of this.ctx.getWebSockets()) if (isOpen(ws)) ws.close(CLOSE.ended, 'ended');
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
   }

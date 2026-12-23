@@ -2,6 +2,19 @@
 
 export type Role = 'host' | 'viewer';
 
+/** close codes 4000–4999 are ours: the page stops reconnecting on these and says why */
+export const CLOSE = {
+  /** another tab of the host took over */
+  replaced: 4000,
+  /** wrong host token */
+  forbidden: 4003,
+  /** no host ever opened this room, or it was ended / expired */
+  'no-room': 4004,
+  /** the host closed the room */
+  ended: 4010,
+} as const;
+export type CloseReason = keyof typeof CLOSE;
+
 /** a whole game with a few hundred rolls is ~40 KB: anything far larger is not ours */
 export const MAX_MESSAGE_CHARS = 128 * 1024;
 

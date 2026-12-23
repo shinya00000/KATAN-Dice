@@ -1,6 +1,8 @@
 // A WebSocket to the relay that reconnects by itself, until the relay says the room is over for this device.
 
-export type CloseReason = 'replaced' | 'forbidden' | 'no-room' | 'ended';
+import { CLOSE, type CloseReason } from '../../worker/src/route';
+
+export type { CloseReason };
 
 export type LinkStatus =
   | { readonly kind: 'connecting' }
@@ -8,8 +10,8 @@ export type LinkStatus =
   | { readonly kind: 'retrying' }
   | { readonly kind: 'closed'; readonly reason: CloseReason };
 
-/** the relay's own close codes (worker/src/index.ts) */
-const REASONS: Readonly<Record<number, CloseReason>> = { 4000: 'replaced', 4003: 'forbidden', 4004: 'no-room', 4010: 'ended' };
+const reasonOf = (code: number): CloseReason | undefined =>
+  (Object.keys(CLOSE) as CloseReason[]).find((r) => CLOSE[r] === code);
 
 const PING_MS = 25_000;
 /** no answer to a ping this long after: the connection died silently (phone asleep, network switched) */
@@ -62,7 +64,7 @@ export const openLink = (
       clearTimers();
       ws = null;
       if (stopped) return;
-      const reason = REASONS[e.code];
+      const reason = reasonOf(e.code);
       if (reason !== undefined) {
         stopped = true;
         on.status({ kind: 'closed', reason });

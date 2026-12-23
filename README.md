@@ -197,6 +197,8 @@ npm run build   # dist/index.html（HTMLファイル1つ）を生成
 
 `main` ブランチにプッシュすると、GitHub Actions がテスト・ビルドを行い、GitHub Pages に公開します（[`.github/workflows/pages.yml`](.github/workflows/pages.yml)）。
 
+ほかの端末とつなぐための中継サーバー（[`worker/`](worker/)、Cloudflare Workers）は自動では公開されません。`worker/` を変えたら（ページと共有している `worker/src/route.ts` も含む）、`cd worker && npx wrangler deploy` で公開し直してください。
+
 ### ファイル構成
 
 ```

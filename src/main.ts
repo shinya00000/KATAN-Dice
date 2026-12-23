@@ -321,18 +321,25 @@ const CLOSED_TEXT: Readonly<Record<CloseReason, string>> = {
   ended: '同期は終了しました（親機がつなぐのをやめたか、1日使われず期限が切れました）',
 };
 
-/** the pill in the top bar: [text, state class], or null when not syncing */
-const syncPill = (s: SyncState): [string, string] | null => {
+/** the pill in the top bar: [text, short text for a phone's top bar (room for ~3 characters), state class] */
+const syncPill = (s: SyncState): [string, string, string] | null => {
   switch (s.role) {
     case 'off':
       return null;
     case 'host':
-      return s.link.kind === 'open' ? [`つないでいる端末 ${s.viewers}台`, 'on'] : ['再接続中…', 'wait'];
+      return s.link.kind === 'open' ? [`同期中 ${s.viewers}台`, `${s.viewers}台`, 'on'] : ['再接続中…', '再接続', 'wait'];
     case 'viewer':
-      if (s.link.kind === 'closed') return ['同期終了', 'off'];
-      if (s.link.kind !== 'open') return ['再接続中…', 'wait'];
-      return s.hostOnline ? ['親機と同期中', 'on'] : ['親機を待っています', 'wait'];
+      if (s.link.kind === 'closed') return ['同期終了', '終了', 'off'];
+      if (s.link.kind !== 'open') return ['再接続中…', '再接続', 'wait'];
+      return s.hostOnline ? ['親機と同期中', '同期中', 'on'] : ['親機を待っています', '待機中', 'wait'];
   }
+};
+
+const textSpan = (cls: string, text: string): HTMLSpanElement => {
+  const span = document.createElement('span');
+  span.className = cls;
+  span.textContent = text;
+  return span;
 };
 
 const linkStateText = (s: SyncState): string => {
@@ -348,9 +355,10 @@ const renderSync = (game: PublicGame | null): void => {
   const revealed = game?.phase === 'revealed';
   const pill = syncPill(s);
   dom.syncStatus.hidden = pill === null;
-  dom.syncStatus.textContent = pill?.[0] ?? '';
-  dom.syncStatus.className = `sync-status ${pill?.[1] ?? ''}`;
-  dom.syncStatus.title = viewer ? '押すと親機から切断します' : 'つなぐ設定を開きます';
+  dom.syncStatus.replaceChildren(textSpan('full', pill?.[0] ?? ''), textSpan('short', pill?.[1] ?? ''));
+  dom.syncStatus.className = `sync-status ${pill?.[2] ?? ''}`;
+  dom.syncStatus.setAttribute('aria-label', pill?.[0] ?? '');
+  dom.syncStatus.title = `${pill?.[0] ?? ''}（${viewer ? '押すと親機から切断します' : '押すとつなぐ設定を開きます'}）`;
   // a viewer can start nothing of its own: only look at the verification once the host reveals the key
   dom.btnLink.hidden = viewer || SYNC_URL === '';
   dom.btnLink.textContent = s.role === 'host' ? 'つないでいる端末…' : 'ほかの端末とつなぐ…';
@@ -793,7 +801,11 @@ const startHosting = (room: RoomInfo): void => {
       const m = readIncoming(text);
       const s = state.sync;
       if (m === null || s.role !== 'host') return;
-      if (m.t === 'peers') setState({ sync: { ...s, viewers: m.viewers } });
+      if (m.t === 'peers') {
+        setState({ sync: { ...s, viewers: m.viewers } });
+        // a device just joined or came back: the state the relay kept carries an old clock, so send a fresh one
+        publish(state.game);
+      }
       // a command made on an older state (double tap, two viewers at once) is dropped
       else if (m.t === 'cmd' && state.game !== null && m.seen === stateVersion(state.game)) runCmd(m.cmd);
     },

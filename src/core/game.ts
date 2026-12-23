@@ -101,6 +101,14 @@ export const verifyGame = async (g: Game): Promise<VerifyResult> => {
   };
 };
 
+/**
+ * On another device: the revealed game still has the commitment and every roll that device saw while it was played.
+ * verifyGame only checks the revealed game against itself, so a host that swapped key, Com and log together passes it.
+ */
+export const matchesSeen = (seen: PublicGame, revealed: PublicGame): boolean =>
+  seen.commitment === revealed.commitment &&
+  seen.history.log.every((r) => revealed.history.log.some((x) => x.counter === r.counter && x.d1 === r.d1 && x.d2 === r.d2));
+
 // ---------------------------------------------------------------------------
 // (de)serialisation with validation
 

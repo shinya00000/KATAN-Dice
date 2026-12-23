@@ -6,6 +6,7 @@ import {
   exportGame,
   gameKey,
   isFullGame,
+  matchesSeen,
   playerNames,
   reveal,
   rollNext,
@@ -165,6 +166,11 @@ const clockNow = (): number => Date.now() + (state.sync.role === 'viewer' ? stat
 
 /** the connection to the relay (a side effect, so it lives outside the state) */
 let link: Link | null = null;
+
+/** the game a roll is landing on: saved and sent at once, but on screen only once the dice land */
+let landing: Game | null = null;
+/** the newest game, for sending it again (a device joined, the link came back): mid-roll that is the one landing */
+const newestGame = (): Game | null => landing ?? state.game;
 
 /** sends this device's game to the viewers, when hosting */
 const publish = (game: Game | null): void => {
@@ -478,6 +484,7 @@ const onRoll = async (): Promise<void> => {
   // viewers get it now so their dice tumble together with these
   const saved = saveGame(next);
   if (!saved.ok) toast(saved.error);
+  landing = next;
   publish(next);
 
   const counter = game.history.nextCounter;
@@ -496,6 +503,7 @@ const onRoll = async (): Promise<void> => {
     }
   });
 
+  landing = null;
   setState({ game: next, busy: false });
   const cur = currentRoll(next.history);
   if (cur !== undefined && sumOf(cur) === 7) robberEffect();
@@ -694,7 +702,8 @@ const checkItem = (ok: boolean, text: string): HTMLLIElement => {
   return li;
 };
 
-const openReveal = async (game: Game): Promise<void> => {
+/** `seen`: on a viewer, the game as it last saw it being played, to hold the revealed one against */
+const openReveal = async (game: Game, seen: PublicGame | null = null): Promise<void> => {
   dom.rvKey.textContent = game.keyHex;
   dom.rvSalt.textContent = game.saltHex;
   dom.rvCommit.textContent = game.commitment;
@@ -727,6 +736,13 @@ const openReveal = async (game: Game): Promise<void> => {
           ? `全 ${r.checked} 投（取消を含む）を鍵から再計算 → すべて一致`
           : `全 ${r.checked} 投中 ${r.mismatches.length} 投が不一致（#${r.mismatches.map((c) => c + 1).join(', #')}）`,
       ),
+      ...(seen === null || seen.createdAt !== game.createdAt
+        ? []
+        : [
+            matchesSeen(seen, game)
+              ? checkItem(true, `この端末がゲーム中に見ていた Com と ${seen.history.log.length} 投 → 公開された内容と一致`)
+              : checkItem(false, 'この端末がゲーム中に見ていた Com か出目が、公開された内容と一致しません'),
+          ]),
     );
   } catch (err) {
     dom.revealChecks.replaceChildren(checkItem(false, `検証できませんでした: ${errorMessage(err)}`));
@@ -736,7 +752,7 @@ const openReveal = async (game: Game): Promise<void> => {
 dom.btnReveal.addEventListener('click', () => {
   const shown = shownGame();
   if (state.sync.role === 'viewer') {
-    if (shown !== null && isFullGame(shown)) void openReveal(shown);
+    if (shown !== null && isFullGame(shown)) void openReveal(shown, seenPlaying);
     return;
   }
   const g = state.game;
@@ -793,7 +809,7 @@ const startHosting = (room: RoomInfo): void => {
       if (m.t === 'peers') {
         setState({ sync: { ...s, viewers: m.viewers } });
         // a device just joined or came back: the state the relay kept carries an old clock, so send a fresh one
-        publish(state.game);
+        publish(newestGame());
       }
       // a command made on an older state (double tap, two viewers at once) is dropped
       else if (m.t === 'cmd' && state.game !== null && m.seen === stateVersion(state.game)) runCmd(m.cmd);
@@ -811,7 +827,7 @@ const startHosting = (room: RoomInfo): void => {
         return;
       }
       setState({ sync: { ...s, link: st } });
-      if (st.kind === 'open') publish(state.game);
+      if (st.kind === 'open') publish(newestGame());
     },
   });
 };
@@ -865,6 +881,9 @@ dom.btnLinkEnd.addEventListener('click', () => {
   setState({ sync: { role: 'off' } });
 });
 
+/** the host's game as this viewer last saw it being played: the reveal is checked against it */
+let seenPlaying: PublicGame | null = null;
+
 /** the newest state from the host; one that arrives mid-tumble waits for the dice to land */
 let latest: { readonly game: PublicGame; readonly offset: number } | null = null;
 let tumbling = false;
@@ -892,10 +911,11 @@ const receiveState = async (game: PublicGame, offset: number): Promise<void> => 
   latest = null;
   if (after.role !== 'viewer' || next === null) return;
   setState({ busy: false, sync: { ...after, game: next.game, offset: next.offset } });
+  if (next.game.phase === 'playing') seenPlaying = next.game;
   const cur = currentRoll(next.game.history);
   if (rolled && cur !== undefined && sumOf(cur) === 7) robberEffect();
   // the host revealed the key: everyone sees the verification
-  if (prev?.phase === 'playing' && isFullGame(next.game) && next.game.phase === 'revealed') void openReveal(next.game);
+  if (prev?.phase === 'playing' && isFullGame(next.game) && next.game.phase === 'revealed') void openReveal(next.game, seenPlaying);
 };
 
 const startViewing = (roomId: string): void => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isAllowedOrigin, route } from '../worker/src/route';
-import { createGame, reveal, rollNext } from '../src/core/game';
+import { createGame, matchesSeen, publicView, reveal, rollNext } from '../src/core/game';
 import { undo } from '../src/core/history';
 import { cmdMessage, joinIdFromHash, newRoom, parseIncoming, parseRoom, stateMessage, stateVersion } from '../src/sync/protocol';
 
@@ -47,6 +47,18 @@ describe('sync messages', () => {
 
     const revealed = parseIncoming(stateMessage(reveal(g, 2000), 6000));
     expect(revealed.t === 'state' && 'keyHex' in revealed.game && revealed.game.keyHex).toBe(g.keyHex);
+  });
+
+  it('holds the revealed game against the one a viewer saw being played', async () => {
+    const g = rollNext(rollNext(await createGame(SALT, ['brick'], [], 0), 1000), 2000);
+    const seen = publicView(g);
+    expect(matchesSeen(seen, reveal(rollNext(g, 3000), 4000))).toBe(true);
+    // a host that starts over with another key and Com, or drops a roll, is caught
+    const other = rollNext(rollNext(await createGame(SALT, ['wool'], [], 0), 1000), 2000);
+    expect(matchesSeen(seen, reveal(other, 4000))).toBe(false);
+    expect(matchesSeen(seen, { ...reveal(g, 4000), commitment: other.commitment })).toBe(false);
+    const dropped = { ...g.history, log: g.history.log.slice(1) };
+    expect(matchesSeen(seen, { ...reveal(g, 4000), history: dropped })).toBe(false);
   });
 
   it('marks a command stale once the state it was made on has changed', async () => {

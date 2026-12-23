@@ -23,6 +23,7 @@
   --overlay: color-mix(in oklab, var(--color-ink) 48%, transparent);
   --shadow-sheet: 0 1px 2px oklch(20% 0.014 255 / 0.1), 5px 14px 22px -12px oklch(20% 0.014 255 / 0.32);
   --shadow-die: 0 1px 1.5px oklch(20% 0.014 255 / 0.3), 4px 12px 18px -6px oklch(20% 0.014 255 / 0.3);
+  --shadow-bar: 0 -1px 0 var(--color-rule), 0 -8px 16px -10px oklch(20% 0.014 255 / 0.25);
   /* type laid straight on the kraft strip, in both modes */
   --on-kraft: oklch(97.5% 0.01 95);
 }
@@ -118,7 +119,8 @@ code, kbd { font-family: var(--font-outlier); }
   box-shadow: inset 0 0 0 1px var(--color-rule), 0 var(--edge) 0 0 var(--color-edge);
   transition: translate var(--dur-micro) var(--ease-snap), box-shadow var(--dur-micro) var(--ease-snap);
 }
-.btn:hover { --edge: 6px; translate: 0 -2px; }
+/* hover lift only where there is a real pointer: on a touch screen it would stay lifted after the tap */
+@media (hover: hover) { .btn:hover { --edge: 6px; translate: 0 -2px; } }
 .btn:active { --edge: 1px; translate: 0 3px; }
 .btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .btn:disabled, .btn:disabled:hover { --edge: 1px; translate: 0 3px; opacity: 0.55; cursor: not-allowed; }
@@ -247,7 +249,7 @@ kbd {
 .keys { grid-column: 1 / -1; justify-self: center; font-size: var(--text-sm); color: var(--color-ink-2); }
 .keys kbd { margin-right: var(--space-2xs); }
 .ctl { --edge: 5px; min-height: 54px; padding: 0 var(--space-md); border-radius: var(--radius-stock); font-size: var(--text-lg); }
-.ctl:hover { --edge: 7px; }
+@media (hover: hover) { .ctl:hover { --edge: 7px; } }
 .ctl:active { --edge: 1px; translate: 0 4px; }
 .ctl.primary { min-height: 58px; font-size: var(--text-xl); }
 
@@ -488,13 +490,68 @@ fieldset label, .row { display: flex; align-items: center; gap: var(--space-xs);
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast:not(.info) { background: var(--color-accent-3); color: var(--color-accent-ink); }
 
-@media (max-width: 60rem) {
-  .board { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; padding-bottom: var(--space-md); }
+/* ---------------------------------------------------------------- tablet portrait and phone: one column, the three controls pinned under the thumb.
+   Portrait only: a phone on its side is short and wide, which the side-by-side board already fits */
+@media (max-width: 60rem) and (orientation: portrait) {
+  :root { --thumb-bar: calc(58px + var(--space-sm) + var(--space-md)); }
+  body { padding-bottom: var(--thumb-bar); }
+  .board { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; gap: var(--space-sm); padding-bottom: var(--space-md); }
   .dice-stage, .controls, .clock { grid-column: 1; grid-row: auto; }
-  .dice-stage { flex-wrap: wrap; min-height: 240px; }
+  .dice-stage { padding: var(--space-md) var(--space-sm); }
+  .dice { gap: var(--space-md); }
+  .die { width: min(36vw, 28vh, 300px); }
+  .controls {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: var(--z-sticky);
+    gap: var(--space-xs);
+    padding: var(--space-sm) var(--space-md) var(--space-md);
+    background: var(--grain), var(--color-paper-2);
+    box-shadow: var(--shadow-bar);
+  }
+  .keys { display: none; }
+  /* the clock on one line: the time left, the total and the count right */
+  .clock { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: var(--space-md); }
+  .clock > * { grid-column: 1 / -1; }
+  .timer { grid-column: 1; grid-row: 2; font-size: clamp(3.4rem, 10vw, 5rem); }
+  .clock-line { grid-column: 2; grid-row: 2; justify-self: end; gap: var(--space-md); }
+  .think { min-height: 0; }
+  .commit-box { margin-top: var(--space-xs); }
+  .record { padding-inline: var(--space-md); }
+  .record-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-xs) var(--space-lg); min-height: 0; }
+  .record-dist { padding-left: var(--space-lg); }
+  .record-head { flex-wrap: wrap; }
+  .legend { white-space: nowrap; }
+  .toast { bottom: calc(var(--thumb-bar) + var(--space-sm)); }
+}
+@media (max-width: 40rem) {
+  .brand small { display: none; }
+  .topbar { padding: var(--space-xs) var(--space-md) var(--space-sm); }
+  .board { padding-inline: var(--space-md); }
   .record-in { grid-template-columns: minmax(0, 1fr); }
   .record-dist { padding-left: 0; border-left: 0; }
+  .words { grid-template-columns: minmax(0, 1fr); }
 }
+/* narrow: the control labels step down a size so they keep their margins */
+@media (max-width: 40rem) {
+  .ctl { padding: 0 var(--space-xs); font-size: var(--text-md); }
+  .ctl.primary { font-size: var(--text-lg); }
+}
+/* a phone on its side: the board keeps its two columns, and the left one shrinks to hold the dice and the three controls
+   (an iPhone in landscape leaves about 750px between its safe areas) */
+@media (max-height: 30rem) and (orientation: landscape) {
+  /* the taller clock column grows the second row, so the mat keeps its own height and the controls sit right under it */
+  .board { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); grid-template-rows: auto minmax(0, 1fr); column-gap: var(--space-lg); }
+  .controls { align-self: start; }
+  .dice-stage { padding: var(--space-sm); }
+  .dice { gap: var(--space-md); }
+  /* svh: the height left while Safari's bars are showing, so the controls stay on the first screen */
+  .die { width: min(19vw, 38svh); }
+  .ctl { padding: 0 var(--space-xs); font-size: var(--text-md); }
+  .ctl.primary { font-size: var(--text-md); }
+}
+/* a touch screen has no keyboard to hint at */
+@media (hover: none) { .keys { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .rolling .die, .landed .die { animation: none; }

@@ -38,10 +38,12 @@
       <h1 class="brand"><span class="k">KATAN</span> Dice <small>共通鍵暗号で振るサイコロ</small></h1>
       <div class="top-actions">
         <span class="badge" id="phase-badge" hidden>鍵公開済み</span>
+        <button type="button" class="sync-status" id="sync-status" hidden></button>
         <button type="button" class="btn ghost" id="btn-settings">設定</button>
         <div class="menu-wrap">
           <button type="button" class="btn ghost icon" id="btn-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="game-menu" aria-label="ゲームの操作">⋯</button>
           <div class="menu" id="game-menu" role="menu" hidden>
+            <button type="button" role="menuitem" class="menu-item" id="btn-link" hidden>ほかの端末とつなぐ…</button>
             <button type="button" role="menuitem" class="menu-item" id="btn-reveal">ゲーム終了（鍵を公開）…</button>
             <button type="button" role="menuitem" class="menu-item" id="btn-new">新しいゲーム…</button>
           </div>
@@ -171,6 +173,24 @@
         <div class="dialog-actions">
           <button type="button" class="btn ghost" id="btn-export">ログを JSON で保存</button>
           <button type="button" class="btn ghost" id="btn-new-from-reveal">新しいゲーム</button>
+          <button type="submit" class="btn primary">閉じる</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-link" class="dialog">
+      <form method="dialog">
+        <h2>ほかの端末とつなぐ</h2>
+        <p>
+          スマホのカメラで読み取るか、リンクを送ってください。つないだ端末にも同じ盤面が映り、そこからもサイコロを振れます。
+          <strong>鍵はこの端末から出ません</strong>（鍵を公開したときに初めて送ります）。
+        </p>
+        <div class="qr" id="link-qr"></div>
+        <input type="text" class="link-url" id="link-url" readonly aria-label="参加用のリンク" />
+        <p class="link-state" id="link-state" role="status"></p>
+        <div class="dialog-actions">
+          <button type="button" class="btn ghost" id="btn-link-end">つなぐのをやめる</button>
+          <button type="button" class="btn ghost" id="btn-link-share">リンクをコピー</button>
           <button type="submit" class="btn primary">閉じる</button>
         </div>
       </form>

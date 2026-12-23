@@ -22,6 +22,18 @@ export interface Game {
   readonly history: History;
 }
 
+/** what other devices see while the game runs: everything but the key and what it is derived from */
+export type PublicGame = Omit<Game, 'keyHex' | 'saltHex' | 'words'>;
+
+export const isFullGame = (g: PublicGame): g is Game => 'keyHex' in g;
+
+/** the secrets go out only once the key is revealed, so other devices can verify too */
+export const publicView = (g: Game): PublicGame => {
+  if (g.phase === 'revealed') return g;
+  const { keyHex: _k, saltHex: _s, words: _w, ...rest } = g;
+  return rest;
+};
+
 export const gameKey = (g: Pick<Game, 'keyHex'>): bigint => bytesToBigInt(hexToBytes(g.keyHex));
 
 /** Fully blank rows are skipped; a row with only a passphrase still seats a player, named by its place in the turn order. */
@@ -124,14 +136,12 @@ const parseRoll = (v: unknown): Roll => {
   };
 };
 
-export const parseGame = (raw: unknown): Game => {
+export const parsePublicGame = (raw: unknown): PublicGame => {
   if (!isRecord(raw)) throw new GameParseError('オブジェクトではありません');
   const history = raw['history'];
   if (!isRecord(history)) throw new GameParseError('history がありません');
   const logRaw = history['log'];
   if (!Array.isArray(logRaw)) throw new GameParseError('history.log が配列ではありません');
-  const words = raw['words'];
-  if (!Array.isArray(words) || !words.every(isString)) throw new GameParseError('words が文字列配列ではありません');
   const players = raw['players'] ?? [];
   if (!Array.isArray(players) || !players.every(isString)) throw new GameParseError('players が文字列配列ではありません');
   const revealedAt = raw['revealedAt'];
@@ -143,14 +153,24 @@ export const parseGame = (raw: unknown): Game => {
   }
   return {
     phase: field(raw, 'phase', isPhase, '有効なフェーズ'),
-    keyHex: field(raw, 'keyHex', hexOf(KEY_BYTES), `${KEY_BYTES}バイトの16進`),
-    saltHex: field(raw, 'saltHex', hexOf(SALT_BYTES), `${SALT_BYTES}バイトの16進`),
-    words,
     players,
     commitment: field(raw, 'commitment', hexOf(32), '32バイトの16進'),
     createdAt: field(raw, 'createdAt', isNumber, '数値'),
     revealedAt,
     history: { log, nextCounter },
+  };
+};
+
+export const parseGame = (raw: unknown): Game => {
+  const pub = parsePublicGame(raw);
+  if (!isRecord(raw)) throw new GameParseError('オブジェクトではありません');
+  const words = raw['words'];
+  if (!Array.isArray(words) || !words.every(isString)) throw new GameParseError('words が文字列配列ではありません');
+  return {
+    ...pub,
+    keyHex: field(raw, 'keyHex', hexOf(KEY_BYTES), `${KEY_BYTES}バイトの16進`),
+    saltHex: field(raw, 'saltHex', hexOf(SALT_BYTES), `${SALT_BYTES}バイトの16進`),
+    words,
   };
 };
 

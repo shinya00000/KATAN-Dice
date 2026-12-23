@@ -1,11 +1,38 @@
+import qrcode from 'qrcode-generator';
 import './style.css';
 import { rollDiceDetailed, rollTrace, type Die } from './core/dice';
-import { createGame, exportGame, gameKey, playerNames, reveal, rollNext, verifyGame, type Game } from './core/game';
+import {
+  createGame,
+  exportGame,
+  gameKey,
+  isFullGame,
+  playerNames,
+  reveal,
+  rollNext,
+  verifyGame,
+  type Game,
+  type PublicGame,
+} from './core/game';
 import { activeRolls, canRedo, canUndo, currentRoll, redo, sumOf, undo } from './core/history';
 import { normalizeWords, randomSalt } from './core/keygen';
 import { isDiceColor, isThemeSetting, isThinkSeconds, resolveTheme, type Settings, type ThemeSetting } from './core/settings';
 import { sumDistribution, turnTotals } from './core/stats';
-import { errorMessage, GAME_KEY, loadGame, loadSettings, saveGame, saveSettings } from './core/storage';
+import { errorMessage, GAME_KEY, loadGame, loadRoom, loadSettings, saveGame, saveRoom, saveSettings } from './core/storage';
+import { SYNC_URL } from './sync/config';
+import { openLink, type CloseReason, type Link, type LinkStatus } from './sync/link';
+import {
+  cmdMessage,
+  END_MESSAGE,
+  joinIdFromHash,
+  newRoom,
+  parseIncoming,
+  roomUrl,
+  stateMessage,
+  stateVersion,
+  type Cmd,
+  type Incoming,
+  type RoomInfo,
+} from './sync/protocol';
 import { playRobber } from './ui/sound';
 import { cipherViewHtml, dieSvg, dieTheme, formatElapsed, histogramSvg, recentHtml } from './ui/views';
 import { startWakeLock, type WakeStatus } from './ui/wakeLock';
@@ -41,6 +68,8 @@ const dom = {
   commitment: el('commitment', HTMLElement),
   chart: el('chart', HTMLDivElement),
   badge: el('phase-badge', HTMLSpanElement),
+  syncStatus: el('sync-status', HTMLButtonElement),
+  btnLink: el('btn-link', HTMLButtonElement),
   btnSettings: el('btn-settings', HTMLButtonElement),
   btnMenu: el('btn-menu', HTMLButtonElement),
   menu: el('game-menu', HTMLDivElement),
@@ -71,6 +100,13 @@ const dom = {
   rvCommit: el('rv-commit', HTMLElement),
   btnExport: el('btn-export', HTMLButtonElement),
   btnNewFromReveal: el('btn-new-from-reveal', HTMLButtonElement),
+  // other devices
+  dlgLink: el('dlg-link', HTMLDialogElement),
+  linkQr: el('link-qr', HTMLDivElement),
+  linkUrl: el('link-url', HTMLInputElement),
+  linkState: el('link-state', HTMLParagraphElement),
+  btnLinkEnd: el('btn-link-end', HTMLButtonElement),
+  btnLinkShare: el('btn-link-share', HTMLButtonElement),
   toast: el('toast', HTMLDivElement),
 };
 
@@ -90,7 +126,22 @@ interface AppState {
   readonly wake: WakeStatus;
   /** full commitment shown? null = automatic (expanded until the first roll, for taking a photo) */
   readonly commitExpanded: boolean | null;
+  readonly sync: SyncState;
 }
+
+/** host: this device has the key and serves its game; viewer: shows the host's game and asks the host to act */
+type SyncState =
+  | { readonly role: 'off' }
+  | { readonly role: 'host'; readonly room: RoomInfo; readonly link: LinkStatus; readonly viewers: number }
+  | {
+      readonly role: 'viewer';
+      readonly link: LinkStatus;
+      readonly hostOnline: boolean;
+      /** the host's game as last received: no key until it is revealed */
+      readonly game: PublicGame | null;
+      /** host clock minus this clock, so turn times agree across devices */
+      readonly offset: number;
+    };
 
 let state: AppState = {
   game: null,
@@ -98,11 +149,26 @@ let state: AppState = {
   busy: false,
   wake: { kind: 'unsupported' },
   commitExpanded: null,
+  sync: { role: 'off' },
 };
 
 const setState = (patch: Partial<AppState>): void => {
   state = { ...state, ...patch };
   render();
+};
+
+/** the game on screen: this device's own, or the host's when this device is a viewer */
+const shownGame = (): PublicGame | null => (state.sync.role === 'viewer' ? state.sync.game : state.game);
+
+/** the host's clock on a viewer */
+const clockNow = (): number => Date.now() + (state.sync.role === 'viewer' ? state.sync.offset : 0);
+
+/** the connection to the relay (a side effect, so it lives outside the state) */
+let link: Link | null = null;
+
+/** sends this device's game to the viewers, when hosting */
+const publish = (game: Game | null): void => {
+  if (state.sync.role === 'host' && game !== null) link?.send(stateMessage(game, Date.now()));
 };
 
 let toastTimer: number | undefined;
@@ -115,9 +181,12 @@ const toast = (message: string, kind: 'error' | 'info' = 'error'): void => {
 
 /** persists and applies a new game state */
 const commitGame = (game: Game | null, patch: Partial<AppState> = {}): void => {
+  // a viewer shows the host's game and must never overwrite this device's own saved one
+  if (state.sync.role === 'viewer') return;
   const saved = saveGame(game);
   if (!saved.ok) toast(saved.error);
   setState({ ...patch, game });
+  publish(game);
 };
 
 // ---------------------------------------------------------------------------
@@ -161,7 +230,7 @@ const wakeText = (w: WakeStatus): [string, string, string] => {
 
 const shortHex = (h: string): string => (h.length > 16 ? `${h.slice(0, 8)}…${h.slice(-6)}` : h);
 
-const renderCommitment = (game: Game | null): void => {
+const renderCommitment = (game: PublicGame | null): void => {
   if (game === null) {
     dom.commitment.textContent = '—';
     dom.commitBox.className = 'commit-box';
@@ -182,16 +251,16 @@ const renderCommitment = (game: Game | null): void => {
 };
 
 /** index of the player whose turn is running (the one who made the latest active roll), -1 if none */
-const currentPlayer = (g: Game): number => {
+const currentPlayer = (g: PublicGame): number => {
   const n = activeRolls(g.history).length;
   return g.phase === 'playing' && n > 0 && g.players.length > 0 ? (n - 1) % g.players.length : -1;
 };
 
 /** names are user text: built as nodes, never through innerHTML */
-const renderTurns = (game: Game | null): void => {
+const renderTurns = (game: PublicGame | null): void => {
   dom.turnsBox.hidden = game === null || game.players.length === 0;
   if (game === null || game.players.length === 0) return;
-  const totals = turnTotals(activeRolls(game.history), game.players.length, game.revealedAt ?? Date.now());
+  const totals = turnTotals(activeRolls(game.history), game.players.length, game.revealedAt ?? clockNow());
   const now = currentPlayer(game);
   dom.turns.replaceChildren(
     ...game.players.map((name, i) => {
@@ -207,7 +276,7 @@ const renderTurns = (game: Game | null): void => {
   );
 };
 
-const renderClockLabel = (game: Game | null): void => {
+const renderClockLabel = (game: PublicGame | null): void => {
   const i = game === null ? -1 : currentPlayer(game);
   const name = game?.players[i];
   if (name === undefined) {
@@ -221,7 +290,7 @@ const renderClockLabel = (game: Game | null): void => {
 };
 
 const updateTimer = (): void => {
-  const game = state.game;
+  const game = shownGame();
   renderTurns(game);
   const cur = game === null ? undefined : currentRoll(game.history);
   if (game === null || game.phase !== 'playing' || cur === undefined || state.busy) {
@@ -230,34 +299,92 @@ const updateTimer = (): void => {
     dom.think.textContent = '';
     return;
   }
-  const elapsed = Date.now() - cur.at;
+  const elapsed = clockNow() - cur.at;
   const limit = state.settings.thinkSeconds * 1000;
   dom.timer.textContent = formatElapsed(elapsed);
   dom.timer.className = `timer${elapsed >= 2 * limit ? ' over' : elapsed >= limit ? ' warn' : ''}`;
   dom.think.textContent = elapsed >= limit ? `長考中（目安 ${formatElapsed(limit)} を超えています）` : '';
 };
 
+/** the roll / undo / redo buttons work now (on a viewer: only while the host is there to carry them out) */
+const canAct = (): boolean => {
+  const s = state.sync;
+  return (
+    !state.busy && shownGame()?.phase === 'playing' && (s.role !== 'viewer' || (s.link.kind === 'open' && s.hostOnline))
+  );
+};
+
+const CLOSED_TEXT: Readonly<Record<CloseReason, string>> = {
+  replaced: '別のタブが親機になりました',
+  forbidden: '部屋に入れませんでした（親機の確認に失敗しました）',
+  'no-room': '部屋が見つかりません（親機がつなぐのをやめたか、1日使われず期限が切れました）',
+  ended: '同期は終了しました（親機がつなぐのをやめたか、1日使われず期限が切れました）',
+};
+
+/** the pill in the top bar: [text, state class], or null when not syncing */
+const syncPill = (s: SyncState): [string, string] | null => {
+  switch (s.role) {
+    case 'off':
+      return null;
+    case 'host':
+      return s.link.kind === 'open' ? [`つないでいる端末 ${s.viewers}台`, 'on'] : ['再接続中…', 'wait'];
+    case 'viewer':
+      if (s.link.kind === 'closed') return ['同期終了', 'off'];
+      if (s.link.kind !== 'open') return ['再接続中…', 'wait'];
+      return s.hostOnline ? ['親機と同期中', 'on'] : ['親機を待っています', 'wait'];
+  }
+};
+
+const linkStateText = (s: SyncState): string => {
+  if (s.role !== 'host') return '';
+  if (s.link.kind === 'connecting') return 'サーバーに接続しています…';
+  if (s.link.kind !== 'open') return '再接続しています…';
+  return s.viewers === 0 ? 'まだ端末はつながっていません' : `${s.viewers}台の端末がつながっています`;
+};
+
+const renderSync = (game: PublicGame | null): void => {
+  const s = state.sync;
+  const viewer = s.role === 'viewer';
+  const revealed = game?.phase === 'revealed';
+  const pill = syncPill(s);
+  dom.syncStatus.hidden = pill === null;
+  dom.syncStatus.textContent = pill?.[0] ?? '';
+  dom.syncStatus.className = `sync-status ${pill?.[1] ?? ''}`;
+  dom.syncStatus.title = viewer ? '押すと親機から切断します' : 'つなぐ設定を開きます';
+  // a viewer can start nothing of its own: only look at the verification once the host reveals the key
+  dom.btnLink.hidden = viewer || SYNC_URL === '';
+  dom.btnLink.textContent = s.role === 'host' ? 'つないでいる端末…' : 'ほかの端末とつなぐ…';
+  dom.btnNew.hidden = viewer;
+  dom.btnNewFromReveal.hidden = viewer;
+  dom.btnReveal.hidden = viewer && !revealed;
+  dom.btnMenu.hidden = viewer && !revealed;
+  dom.linkState.textContent = linkStateText(s);
+};
+
 const render = (): void => {
-  const { game, busy } = state;
+  const { busy, sync } = state;
+  const game = shownGame();
   const history = game?.history;
   const cur = history === undefined ? undefined : currentRoll(history);
-  const playing = game?.phase === 'playing';
 
   if (!busy) {
     renderDice(cur?.d1 ?? null, cur?.d2 ?? null);
-    renderCipherFinal(game);
+    // the cipher view needs the key: a viewer has it only after the reveal
+    renderCipherFinal(sync.role === 'viewer' ? (game !== null && isFullGame(game) ? game : null) : state.game);
     const s = cur === undefined ? null : sumOf(cur);
     dom.sum.className = `sum${s === 7 ? ' seven' : ''}`;
     dom.sum.innerHTML = s === null ? '' : `合計<b>${s}</b>`;
   }
 
-  dom.btnRoll.disabled = busy || !playing;
-  dom.btnUndo.disabled = busy || !playing || history === undefined || !canUndo(history);
-  dom.btnRedo.disabled = busy || !playing || history === undefined || !canRedo(history);
+  const can = canAct();
+  dom.btnRoll.disabled = !can;
+  dom.btnUndo.disabled = !can || history === undefined || !canUndo(history);
+  dom.btnRedo.disabled = !can || history === undefined || !canRedo(history);
   dom.btnReveal.disabled = busy || game === null;
   dom.btnReveal.textContent = game?.phase === 'revealed' ? '検証結果を見る' : 'ゲーム終了（鍵を公開）…';
   dom.btnNew.disabled = busy;
   dom.badge.hidden = game?.phase !== 'revealed';
+  renderSync(game);
 
   const log = history?.log ?? [];
   dom.recent.innerHTML = recentHtml(log, RECENT_LIMIT, cur?.counter ?? null);
@@ -328,6 +455,17 @@ const robberEffect = (): void => {
   }
 };
 
+/** the tumble every device shows: `frame` draws the faces flying by, the stage lands when it ends */
+const playRoll = async (frame: (p: number) => void): Promise<void> => {
+  setState({ busy: true });
+  dom.sum.innerHTML = '';
+  dom.stage.classList.remove('landed');
+  dom.stage.classList.add('rolling');
+  await animate(ANIM_MS, frame);
+  dom.stage.classList.remove('rolling');
+  restartAnimation(dom.stage, 'landed');
+};
+
 const onRoll = async (): Promise<void> => {
   const game = state.game;
   if (state.busy || game === null || game.phase !== 'playing') return;
@@ -339,20 +477,18 @@ const onRoll = async (): Promise<void> => {
     toast(`サイコロを振れませんでした: ${errorMessage(e)}`);
     return;
   }
-  // persist immediately (a reload mid-animation must not reuse the counter), show after the animation
+  // persist immediately (a reload mid-animation must not reuse the counter), show after the animation;
+  // viewers get it now so their dice tumble together with these
   const saved = saveGame(next);
   if (!saved.ok) toast(saved.error);
+  publish(next);
 
   const counter = game.history.nextCounter;
   const key = gameKey(game);
   const trace = rollTrace(key, counter);
 
-  setState({ busy: true });
-  dom.sum.innerHTML = '';
-  dom.stage.classList.remove('landed');
-  dom.stage.classList.add('rolling');
   let lastFlip = -Infinity;
-  await animate(ANIM_MS, (p) => {
+  await playRoll((p) => {
     const round = Math.min(254, Math.round(easeOutCubic(p) * 254));
     const snapshot = trace.snapshots[round] ?? null;
     dom.cipher.innerHTML = cipherViewHtml({ counter, round, snapshot, blocks: null });
@@ -362,8 +498,6 @@ const onRoll = async (): Promise<void> => {
       renderDice(faceFrom(snapshot.l1), faceFrom(snapshot.l2));
     }
   });
-  dom.stage.classList.remove('rolling');
-  restartAnimation(dom.stage, 'landed');
 
   setState({ game: next, busy: false });
   const cur = currentRoll(next.history);
@@ -381,6 +515,20 @@ const stepHistory = (step: (h: Game['history']) => Game['history']): void => {
 const onUndo = (): void => stepHistory(undo);
 const onRedo = (): void => stepHistory(redo);
 
+const runCmd = (cmd: Cmd): void => {
+  if (cmd === 'roll') void onRoll();
+  else if (cmd === 'undo') onUndo();
+  else onRedo();
+};
+
+/** a button or key press: done here, or on a viewer sent to the host, which does it and sends back the result */
+const act = (cmd: Cmd): void => {
+  const s = state.sync;
+  if (s.role !== 'viewer') return runCmd(cmd);
+  if (s.game === null || !canAct()) return;
+  if (link?.send(cmdMessage(cmd, s.game)) !== true) toast('親機につながっていません');
+};
+
 /** mouse clicks drop focus so that a later Space press never re-activates the same button */
 const onClick = (button: HTMLButtonElement, handler: () => void): void => {
   button.addEventListener('click', (e) => {
@@ -389,9 +537,9 @@ const onClick = (button: HTMLButtonElement, handler: () => void): void => {
   });
 };
 
-onClick(dom.btnRoll, () => void onRoll());
-onClick(dom.btnUndo, onUndo);
-onClick(dom.btnRedo, onRedo);
+onClick(dom.btnRoll, () => act('roll'));
+onClick(dom.btnUndo, () => act('undo'));
+onClick(dom.btnRedo, () => act('redo'));
 
 const dialogOpen = (): boolean => document.querySelector('dialog[open]') !== null;
 
@@ -427,10 +575,11 @@ document.addEventListener('keydown', (e) => {
   }
   if (dialogOpen() || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-  const action = e.code === 'Space' ? onRoll : e.key === 'ArrowLeft' ? onUndo : e.key === 'ArrowRight' ? onRedo : null;
-  if (action === null) return;
+  const cmd: Cmd | null =
+    e.code === 'Space' ? 'roll' : e.key === 'ArrowLeft' ? 'undo' : e.key === 'ArrowRight' ? 'redo' : null;
+  if (cmd === null) return;
   e.preventDefault();
-  if (!e.repeat) void action();
+  if (!e.repeat) act(cmd);
 });
 document.addEventListener('keyup', (e) => {
   if (e.code === 'Space' && !dialogOpen() && !menuOpen()) e.preventDefault();
@@ -588,6 +737,11 @@ const openReveal = async (game: Game): Promise<void> => {
 };
 
 dom.btnReveal.addEventListener('click', () => {
+  const shown = shownGame();
+  if (state.sync.role === 'viewer') {
+    if (shown !== null && isFullGame(shown)) void openReveal(shown);
+    return;
+  }
   const g = state.game;
   if (g === null) return;
   if (g.phase === 'revealed') {
@@ -617,6 +771,161 @@ dom.btnExport.addEventListener('click', () => {
 dom.btnNewFromReveal.addEventListener('click', () => {
   dom.dlgReveal.close();
   openSetup();
+});
+
+// ---------------------------------------------------------------------------
+// other devices: this device hosts (keeps the key), or views another device's game
+
+const readIncoming = (text: string): Incoming | null => {
+  try {
+    return parseIncoming(text);
+  } catch (e) {
+    toast(errorMessage(e));
+    return null;
+  }
+};
+
+const startHosting = (room: RoomInfo): void => {
+  link?.close();
+  setState({ sync: { role: 'host', room, link: { kind: 'connecting' }, viewers: 0 } });
+  link = openLink(roomUrl(SYNC_URL, room.id, room), {
+    message: (text) => {
+      const m = readIncoming(text);
+      const s = state.sync;
+      if (m === null || s.role !== 'host') return;
+      if (m.t === 'peers') setState({ sync: { ...s, viewers: m.viewers } });
+      // a command made on an older state (double tap, two viewers at once) is dropped
+      else if (m.t === 'cmd' && state.game !== null && m.seen === stateVersion(state.game)) runCmd(m.cmd);
+    },
+    status: (st) => {
+      const s = state.sync;
+      if (s.role !== 'host') return;
+      if (st.kind === 'closed') {
+        // another tab now hosts the same room: leave it to that tab
+        const forgot = st.reason === 'replaced' ? null : saveRoom(null);
+        if (forgot?.ok === false) toast(forgot.error);
+        link = null;
+        setState({ sync: { role: 'off' } });
+        toast(CLOSED_TEXT[st.reason]);
+        return;
+      }
+      setState({ sync: { ...s, link: st } });
+      if (st.kind === 'open') publish(state.game);
+    },
+  });
+};
+
+const joinUrl = (roomId: string): string => `${location.origin}${location.pathname}#join=${roomId}`;
+
+const openLinkDialog = (): void => {
+  if (state.sync.role !== 'host') {
+    const room = loadRoom() ?? newRoom();
+    const saved = saveRoom(room);
+    if (!saved.ok) toast(saved.error);
+    startHosting(room);
+  }
+  const s = state.sync;
+  if (s.role !== 'host') return;
+  const url = joinUrl(s.room.id);
+  const qr = qrcode(0, 'M');
+  qr.addData(url);
+  qr.make();
+  // built from our own URL only; margin = the 4-module quiet zone scanners need
+  dom.linkQr.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
+  dom.linkUrl.value = url;
+  dom.btnLinkShare.textContent = typeof navigator.share === 'function' ? 'リンクを送る' : 'リンクをコピー';
+  dom.dlgLink.showModal();
+};
+
+dom.btnLink.addEventListener('click', openLinkDialog);
+
+dom.btnLinkShare.addEventListener('click', () => {
+  const url = dom.linkUrl.value;
+  if (typeof navigator.share === 'function') {
+    navigator.share({ title: 'KATAN Dice', url }).catch((e: unknown) => {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) toast(`リンクを送れませんでした: ${errorMessage(e)}`);
+    });
+    return;
+  }
+  navigator.clipboard.writeText(url).then(
+    () => toast('リンクをコピーしました', 'info'),
+    (e: unknown) => toast(`コピーできませんでした: ${errorMessage(e)}`),
+  );
+});
+
+dom.btnLinkEnd.addEventListener('click', () => {
+  if (!window.confirm('つなぐのをやめます。つないでいる端末には、もう盤面が届きません。よろしいですか？')) return;
+  link?.send(END_MESSAGE);
+  link?.close();
+  link = null;
+  const saved = saveRoom(null);
+  if (!saved.ok) toast(saved.error);
+  dom.dlgLink.close();
+  setState({ sync: { role: 'off' } });
+});
+
+/** the newest state from the host; one that arrives mid-tumble waits for the dice to land */
+let latest: { readonly game: PublicGame; readonly offset: number } | null = null;
+let tumbling = false;
+
+const receiveState = async (game: PublicGame, offset: number): Promise<void> => {
+  latest = { game, offset };
+  const s = state.sync;
+  if (tumbling || s.role !== 'viewer') return;
+  const prev = s.game;
+  const rolled = prev !== null && prev.createdAt === game.createdAt && game.history.nextCounter > prev.history.nextCounter;
+  if (rolled) {
+    tumbling = true;
+    let lastFlip = -Infinity;
+    // random faces: the real ones come from the cipher, whose key stays on the host
+    await playRoll(() => {
+      const now = performance.now();
+      if (now - lastFlip <= 70) return;
+      lastFlip = now;
+      renderDice(faceFrom(Math.floor(Math.random() * 6)), faceFrom(Math.floor(Math.random() * 6)));
+    });
+    tumbling = false;
+  }
+  const after = state.sync;
+  const next = latest;
+  latest = null;
+  if (after.role !== 'viewer' || next === null) return;
+  setState({ busy: false, sync: { ...after, game: next.game, offset: next.offset } });
+  const cur = currentRoll(next.game.history);
+  if (rolled && cur !== undefined && sumOf(cur) === 7) robberEffect();
+  // the host revealed the key: everyone sees the verification
+  if (prev?.phase === 'playing' && isFullGame(next.game) && next.game.phase === 'revealed') void openReveal(next.game);
+};
+
+const startViewing = (roomId: string): void => {
+  state = { ...state, sync: { role: 'viewer', link: { kind: 'connecting' }, hostOnline: false, game: null, offset: 0 } };
+  link = openLink(roomUrl(SYNC_URL, roomId), {
+    message: (text) => {
+      const m = readIncoming(text);
+      const s = state.sync;
+      if (m === null || s.role !== 'viewer') return;
+      if (m.t === 'peers') setState({ sync: { ...s, hostOnline: m.host } });
+      else if (m.t === 'state') void receiveState(m.game, m.now - Date.now());
+    },
+    status: (st) => {
+      const s = state.sync;
+      if (s.role !== 'viewer') return;
+      // the room is gone for good: clear the board rather than leave its clocks running
+      setState({ sync: { ...s, link: st, game: st.kind === 'closed' ? null : s.game } });
+      if (st.kind === 'closed') toast(CLOSED_TEXT[st.reason]);
+    },
+  });
+};
+
+dom.syncStatus.addEventListener('click', () => {
+  if (state.sync.role === 'host') {
+    openLinkDialog();
+    return;
+  }
+  if (!window.confirm('親機から切断して、この端末のゲームに戻りますか？')) return;
+  link?.close();
+  history.replaceState(null, '', location.pathname);
+  location.reload();
 });
 
 // ---------------------------------------------------------------------------
@@ -677,18 +986,40 @@ dom.setSound.addEventListener('change', () => applySettings({ ...state.settings,
 // ---------------------------------------------------------------------------
 // boot
 
-const loaded = loadGame();
-if (!loaded.ok) toast(`${loaded.error}。新しいゲームを始めてください。`);
-state = { ...state, game: loaded.ok ? loaded.value : null };
-// another tab of this site rolled or started a game: adopt it, so a counter is never rolled twice
-window.addEventListener('storage', (e) => {
-  if (e.key !== GAME_KEY) return;
-  const r = loadGame();
-  if (r.ok) setState({ game: r.value });
-  else toast(r.error);
+const joinId = joinIdFromHash(location.hash);
+if (joinId !== null && SYNC_URL === '') toast('このページでは、ほかの端末とつなぐ機能を使えません');
+const viewing = joinId !== null && SYNC_URL !== '';
+// a join link opened in a tab that already shows the app only changes the hash: start over as a viewer
+window.addEventListener('hashchange', () => {
+  if (joinIdFromHash(location.hash) !== joinId) location.reload();
 });
+
+if (viewing) {
+  // this device's own saved game is left as it is, for when it disconnects
+  startViewing(joinId);
+} else {
+  const loaded = loadGame();
+  if (!loaded.ok) toast(`${loaded.error}。新しいゲームを始めてください。`);
+  state = { ...state, game: loaded.ok ? loaded.value : null };
+  // another tab of this site rolled or started a game: adopt it, so a counter is never rolled twice
+  window.addEventListener('storage', (e) => {
+    if (e.key !== GAME_KEY) return;
+    const r = loadGame();
+    if (!r.ok) {
+      toast(r.error);
+      return;
+    }
+    setState({ game: r.value });
+    publish(r.value);
+  });
+}
 applyTheme(state.settings.theme);
 render();
 window.setInterval(updateTimer, 250);
 startWakeLock((wake) => setState({ wake }));
-if (state.game === null) openSetup();
+if (!viewing) {
+  // a reload rejoins the room this device was hosting
+  const room = SYNC_URL === '' ? null : loadRoom();
+  if (room !== null) startHosting(room);
+  if (state.game === null) openSetup();
+}

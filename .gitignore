@@ -4,3 +4,6 @@ dist/
 *.log
 # local preview config for the Claude desktop app
 .claude/
+# Cloudflare relay: local dev state and generated types (`npm run typecheck` in worker/ regenerates them)
+.wrangler/
+worker/worker-configuration.d.ts

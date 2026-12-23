@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "katan-dice-sync",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    // comma-separated; local dev servers are always allowed (see route.ts)
+    "ALLOWED_ORIGINS": "https://shinya00000.github.io"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+  },
+  // SQLite-backed Durable Objects are the ones the Workers Free plan offers
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}

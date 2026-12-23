@@ -1,4 +1,5 @@
 import { parseGame, type Game } from './game';
+import { parseRoom, type RoomInfo } from '../sync/protocol';
 import { defaultSettings, parseSettings, type Settings } from './settings';
 
 export const GAME_KEY = 'katan-dice/v1/game';
@@ -48,3 +49,13 @@ export const loadSettings = (): Settings => {
 };
 
 export const saveSettings = (s: Settings): LoadResult<null> => writeJson(SETTINGS_KEY, s);
+
+/** the room this device hosts, kept so a reload rejoins it */
+const ROOM_KEY = 'katan-dice/v1/room';
+
+export const loadRoom = (): RoomInfo | null => {
+  const r = readJson(ROOM_KEY);
+  return r.ok ? parseRoom(r.value) : null;
+};
+
+export const saveRoom = (room: RoomInfo | null): LoadResult<null> => writeJson(ROOM_KEY, room);

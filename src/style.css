@@ -287,7 +287,7 @@ kbd {
 .commit-box.spotlight code { font-size: var(--text-md); font-weight: 700; color: var(--color-ink); }
 .commit-detail { display: flex; flex-direction: column; gap: var(--space-2xs); }
 .commit-note { font-weight: 700; color: var(--color-ink); }
-.formula-hint { font-family: var(--font-outlier); font-size: var(--text-xs); }
+.formula-hint { font-size: var(--text-xs); }
 .wake-line { padding-top: var(--space-2xs); font-size: var(--text-xs); color: var(--color-muted); }
 .wake-line.on { color: var(--color-success); font-weight: 700; }
 
@@ -401,8 +401,8 @@ kbd {
 .chunk-explain i.used { background: var(--color-brick); }
 .chunk-explain i.rejected { background: color-mix(in oklab, var(--color-brass) 40%, var(--color-ivory)); box-shadow: inset 0 0 0 1px var(--color-brass-deep); }
 .chunk-explain i.unused { background: var(--color-paper-3); }
-.chunks { display: flex; gap: var(--space-2xs); flex-wrap: wrap; align-items: center; font-family: var(--font-outlier); }
-.chunks-lead { font-family: var(--font-body); margin-right: var(--space-2xs); }
+.chunks { display: flex; gap: var(--space-2xs); flex-wrap: wrap; align-items: center; }
+.chunks-lead { margin-right: var(--space-2xs); }
 .chunk {
   min-width: 22px;
   height: 22px;
@@ -416,7 +416,7 @@ kbd {
   color: var(--color-ink-2);
 }
 .chunk.used { background: var(--color-brick); color: var(--color-brick-ink); font-weight: 700; }
-.chunk.used em { font-style: normal; font-family: var(--font-body); margin-right: var(--space-3xs); }
+.chunk.used em { font-style: normal; margin-right: var(--space-3xs); }
 .chunk.rejected { background: color-mix(in oklab, var(--color-brass) 40%, var(--color-ivory)); color: var(--color-ink); text-decoration: line-through; }
 .chunk.unused { color: var(--color-muted); }
 .chunk.pending { color: var(--color-muted); }
@@ -456,7 +456,7 @@ kbd {
 /* the join code keeps its own black on white (quiet zone included) in either theme: phone cameras read that best */
 .qr { width: min(240px, 72%); margin: var(--space-md) auto var(--space-sm); overflow: hidden; border-radius: var(--radius-input); }
 .qr svg { display: block; width: 100%; height: auto; }
-.link-url { width: 100%; min-height: 44px; padding: 0 var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-input); background: var(--color-paper-2); color: var(--color-ink-2); font-family: var(--font-outlier); font-size: var(--text-sm); }
+.link-url { width: 100%; min-height: 44px; padding: 0 var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-input); background: var(--color-paper-2); color: var(--color-ink-2); font-size: var(--text-sm); }
 .link-url:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .link-state { margin-top: var(--space-xs); font-size: var(--text-sm); color: var(--color-muted); }
 .words input:focus-visible, .dialog input[type='number']:focus-visible { outline-color: var(--color-focus); }
@@ -496,7 +496,7 @@ fieldset label, .row { display: flex; align-items: center; gap: var(--space-xs);
 .reveal-values > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--space-sm); }
 .reveal-values dt { font-weight: 700; color: var(--color-ink-2); }
 .reveal-values dd { margin: 0; word-break: break-all; }
-.word-pill { display: inline-block; margin: 0 var(--space-xs) var(--space-2xs) 0; padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-input); background: var(--color-paper-2); font-family: var(--font-outlier); font-size: var(--text-sm); }
+.word-pill { display: inline-block; margin: 0 var(--space-xs) var(--space-2xs) 0; padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-input); background: var(--color-paper-2); font-size: var(--text-sm); }
 
 /* ---------------------------------------------------------------- toast: a slip of chalk; trouble in brick */
 .toast {

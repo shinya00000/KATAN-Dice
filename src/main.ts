@@ -357,7 +357,7 @@ const renderSync = (game: PublicGame | null): void => {
   dom.syncStatus.setAttribute('aria-label', pill?.[0] ?? '');
   dom.syncStatus.title = `${pill?.[0] ?? ''}（${viewer ? '押すと親機から切断します' : '押すとつなぐ設定を開きます'}）`;
   // a viewer can start nothing of its own: only look at the verification once the host reveals the key
-  dom.btnLink.hidden = viewer || SYNC_URL === '';
+  dom.btnLink.hidden = viewer;
   dom.btnLink.textContent = s.role === 'host' ? 'つないでいる端末…' : 'ほかの端末とつなぐ…';
   dom.btnNew.hidden = viewer;
   dom.btnNewFromReveal.hidden = viewer;
@@ -1008,8 +1008,7 @@ dom.setSound.addEventListener('change', () => applySettings({ ...state.settings,
 // boot
 
 const joinId = joinIdFromHash(location.hash);
-if (joinId !== null && SYNC_URL === '') toast('このページでは、ほかの端末とつなぐ機能を使えません');
-const viewing = joinId !== null && SYNC_URL !== '';
+const viewing = joinId !== null;
 // a join link opened in a tab that already shows the app only changes the hash: start over as a viewer
 window.addEventListener('hashchange', () => {
   if (joinIdFromHash(location.hash) !== joinId) location.reload();
@@ -1044,7 +1043,7 @@ startWakeLock((wake) => {
 });
 if (!viewing) {
   // a reload rejoins the room this device was hosting
-  const room = SYNC_URL === '' ? null : loadRoom();
+  const room = loadRoom();
   if (room !== null) startHosting(room);
   if (state.game === null) openSetup();
 }
